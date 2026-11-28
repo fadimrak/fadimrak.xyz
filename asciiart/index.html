@@ -33,20 +33,15 @@ const P = {
   sun:    ['#a87b00', '#ffcc33', '#fff0a6', '#7a3e00', '#3d1f00'],
   white:  ['#7d8796', '#dfe6ef', '#ffffff', '#ffd166', '#c47f00'],
 };
-// x, y, yarıçap, yaprak, dönüş hızı, renk
-const flowers = [
-  [55, 12, 13, 8,  .45, P.rose],
-  [35, 17, 11, 6, -.6,  P.violet],
-  [75, 17, 11, 5,  .55, P.sun],
-  [21, 28,  9, 5,  .8,  P.pink],
-  [89, 28,  9, 6, -.75, P.blue],
-  [45, 29, 10, 7, -.5,  P.orange],
-  [66, 29, 10, 5,  .7,  P.white],
-  [31, 39,  8, 6,  .9,  P.blue],
-  [79, 39,  8, 7, -.85, P.pink],
-  [55, 39,  9, 5, -.95, P.violet],
-];
-const sprigs = [[11, 18], [99, 18], [27, 6], [83, 6], [8, 37], [102, 37], [55, 25]];
+// buket dikey eksende döner: her çiçek bir silindir üzerinde [açı, yatay uzaklık, satır, yarıçap, yaprak, dönüş, renk]
+const PAL = Object.values(P), flowers = [[0, 0, 9, 12, 8, .45, P.rose]];
+const ring = (n, rho, y, R, off, k) => { for (let i = 0; i < n; i++) flowers.push([off + i * 2 * PI / n, rho, y, R, 5 + (i + k) % 4, (i & 1 ? -1 : 1) * (.5 + .1 * ((i + k) % 5)), PAL[(i * 3 + k) % 7]]); };
+ring(5, 18, 18, 10, 0, 1);
+ring(8, 32, 28, 9, .4, 2);
+ring(6, 17, 37, 8, .25, 4);
+const sprigs = [[.6, 38, 17], [2.2, 38, 17], [3.8, 38, 17], [5.2, 38, 17], [1.4, 22, 5], [4.4, 22, 5], [0, 42, 36], [PI, 42, 36], [1.6, 42, 36], [4.7, 42, 36]];
+// rengi arka plana doğru karart (arkadaki çiçekler için)
+const dim = (h, f) => '#' + [1, 3, 5].map((i, j) => Math.round(parseInt(h.substr(i, 2), 16) * f + [13, 17, 23][j] * (1 - f)).toString(16).padStart(2, '0')).join('');
 
 // sabit tohumla rastgele yıldızlar
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -112,38 +107,49 @@ function frame(t) {
 
   for (const [x, y, ph] of stars) { const v = Math.sin(t * 1.5 + ph); if (v > -.2) put(x, y, v > .85 ? '*' : v > .4 ? '+' : '.', v > .6 ? '#8b949e' : '#3a4250'); }
 
-  const sway = flowers.map((_, i) => Math.sin(t * .7 + i * 1.3) * .8);
+  const T = t * .4; // buketin dönüş açısı
+  const proj = (phi, rho, y) => { const a = phi + T, z = rho ? Math.cos(a) : .6; return [BX + rho * Math.sin(a), y + z * 2 * (rho > 0), z]; };
+  const items = flowers.map(([phi, rho, y, R, k, sp, pal], i) => {
+    const [x, sy, z] = proj(phi, rho, y), f = .35 + .65 * (z + 1) / 2;
+    return { x: x + Math.sin(t * .7 + i * 1.3) * .6, y: sy, z, R: Math.round(R * (.8 + .2 * (z + 1) / 2)), k, sp, pal: pal.map(c => dim(c, f)), f };
+  }).sort((a, b) => a.z - b.z);
 
   // çiçek tozu dalları ve saplar
-  sprigs.forEach(([x, y], i) => curve(x, y, BX + (x < BX ? -2 : 2), BY, 3, '#2a6b35'));
-  flowers.forEach(([fx, fy, R], i) => curve(fx + sway[i], fy + R / ASP * .5, BX + Math.sign(fx - BX) * Math.min(3, Math.abs(fx - BX) / 8), BY, 4, '#2ea043'));
-  sprigs.forEach(([x, y], i) => [[0, 0], [-1, -1], [1, -1], [2, 0], [-2, 0], [0, -2], [1, 1], [-1, 1], [3, -1], [-3, -1]].forEach(([dx, dy], j) =>
-    put(x + dx, y + dy, '*o.+'[Math.floor(t * 3 + i + j * .7) & 3], j & 1 ? '#c9d1d9' : '#ffffff')));
+  const sp = sprigs.map(([phi, rho, y]) => proj(phi, rho, y));
+  sp.forEach(([x, y, z]) => curve(x, y, BX + (x < BX ? -2 : 2), BY, 3, dim('#2a6b35', .5 + .5 * (z + 1) / 2)));
+  items.forEach(({ x, y, R, f }) => curve(x, y + R / ASP * .5, BX + Math.sign(x - BX) * Math.min(3, Math.abs(x - BX) / 8), BY, 4, dim('#2ea043', f)));
+  sp.forEach(([x, y, z], i) => [[0, 0], [-1, -1], [1, -1], [2, 0], [-2, 0], [0, -2], [1, 1], [-1, 1], [3, -1], [-3, -1]].forEach(([dx, dy], j) =>
+    put(x + dx, y + dy, '*o.+'[Math.floor(t * 3 + i + j * .7) & 3], dim(j & 1 ? '#c9d1d9' : '#ffffff', .4 + .6 * (z + 1) / 2))));
 
+  // külahın ağzından taşan yapraklar, dönüşle birlikte
+  const leaves = Array.from({ length: 6 }, (_, i) => {
+    const a = i * PI / 3 + .3 + T, s = Math.sin(a), tilt = .2 + .4 * (i & 1);
+    return [Math.cos(a), () => leaf(BX + 21 * s, 45, (s > 0 ? -tilt : PI + tilt) + Math.sin(t * 1.1 + i) * .08, (i & 1 ? 12 : 15) * (.35 + .65 * Math.abs(s)), 4.5)];
+  });
+  leaves.forEach(([z, draw]) => z < 0 && draw());
   // çiçekler, arkadakiler önce
-  flowers.forEach((f, i) => flower(f[0] + sway[i], f[1], f[2], f[3], f[4], f[5], t));
+  items.forEach(it => flower(it.x, it.y, it.R, it.k, it.sp, it.pal, t));
+  leaves.forEach(([z, draw]) => z >= 0 && draw());
 
-  // külahın ağzından taşan yapraklar
-  [[-21, PI + .2, 15], [-17, PI + .6, 12], [21, -.2, 15], [17, -.6, 12]].forEach(([dx, ang, L], i) =>
-    leaf(BX + dx, 45, ang + Math.sin(t * 1.1 + i) * .08, L, 4.5));
-  // kağıt külah
-  const folds = [-.62, -.22, .22, .62];
+  // kağıt külah: kıvrımlar ve doku buketle döner
+  const folds = Array.from({ length: 10 }, (_, i) => i * PI / 5 + T).filter(a => Math.cos(a) > 0).map(Math.sin);
   for (let y = 44; y <= 66; y++) {
     const hw = 24 - (y - 44);
     for (let x = BX - hw; x <= BX + hw; x++) {
-      const f = (x - BX) / hw, sh = f < -.35 ? '#7a5c3a' : f < .3 ? '#b08d62' : '#e3c79c';
+      const f = (x - BX) / hw, u = Math.floor((Math.asin(Math.max(-1, Math.min(1, f))) + T) * 18 / PI * 2), sh = f < -.35 ? '#7a5c3a' : f < .3 ? '#b08d62' : '#e3c79c';
+      const fd = folds.find(fd => Math.abs(f - fd) * hw < .5);
       if (x === BX - hw) put(x, y, '\\', '#e3c79c');
       else if (x === BX + hw) put(x, y, '/', '#e3c79c');
-      else if (y === 44) put(x, y, x & 1 ? '\\' : '/', '#f2dcb5');
-      else if (y === 45) put(x, y, (x * 3) % 7 ? '~' : '^', '#cfb187');
-      else if (folds.some(fd => Math.abs(f - fd) * hw < .5)) { const fd = folds.find(fd => Math.abs(f - fd) * hw < .5); put(x, y, dirChar(Math.atan2(23 * ASP, -fd * 24)), sh); }
-      else put(x, y, f < -.35 ? ((x + y) % 3 ? ':' : '.') : f < .3 ? ((x * 7 + y * 13) % 5 ? ' ' : '.') : ' ', sh);
+      else if (y === 44) put(x, y, u & 1 ? '\\' : '/', '#f2dcb5');
+      else if (y === 45) put(x, y, ((u % 7) + 7) % 7 ? '~' : '^', '#cfb187');
+      else if (fd !== undefined) put(x, y, dirChar(Math.atan2(23 * ASP, -fd * 24)), sh);
+      else put(x, y, f < -.35 ? ((u + y) % 3 ? ':' : '.') : f < .3 ? (((u * 7 + y * 13) % 5 + 5) % 5 ? ' ' : '.') : ' ', sh);
     }
   }
   // kurdele bandı ve fiyonk
   for (let x = BX - 16; x <= BX + 16; x++) { put(x, 51, '=', '#ff5c7a'); put(x, 52, '-', '#c9184a'); }
-  BOW.forEach((row, r) => {
-    const off = r > 2 ? Math.round(Math.sin(t * 1.6) * (r - 2) * .7) : 0, x0 = BX - Math.floor(row.length / 2) + off;
+  if (Math.cos(T) > .2) BOW.forEach((row, r) => {
+    const off = Math.round(Math.sin(T) * 9) + (r > 2 ? Math.round(Math.sin(t * 1.6) * (r - 2) * .7) : 0), x0 = BX - Math.floor(row.length / 2) + off;
     [...row].forEach((c, j) => c !== ' ' && put(x0 + j, 49 + r, c, c === '@' ? '#ffd166' : r > 2 ? '#ff7a93' : '#ff5c7a'));
   });
   for (let r = 0; r < 5; r++) { put(BX - 1 - (r >> 1), 67 + r, '/', '#2ea043'); put(BX, 67 + r, '|', '#3fb950'); put(BX + 1 + (r >> 1), 67 + r, '\\', '#2ea043'); }
