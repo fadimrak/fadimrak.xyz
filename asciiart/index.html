@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>buket · fadimrak</title>
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; align-content: center; gap: 1rem; background: #0d1117; color: #8b949e; font: 500 .9rem system-ui, sans-serif; }
+  pre { margin: 0; font: 700 clamp(6px, 1.9vmin, 16px)/1 ui-monospace, Consolas, monospace; letter-spacing: 0; }
+  a { color: inherit; text-decoration: none; opacity: .7; }
+  a:hover { opacity: 1; }
+</style>
+</head>
+<body>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ASCII çiçek buketi</h1>
+<pre id="art" role="img" aria-label="Dönen ASCII çiçeklerden bir buket"></pre>
+<a href="/">← fadimrak</a>
+<script>
+const W = 72, H = 46, art = document.getElementById('art');
+const RAMP = '@%#*+=-:.';
+// x, y (satır), yarıçap (sütun), yaprak sayısı, dönüş hızı, yaprak rengi, göbek rengi
+const flowers = [
+  [14, 23, 5, 5,  1.1, '#ff7eb6', '#ffd166'],
+  [58, 23, 5, 6, -1.0, '#b392f0', '#ffd166'],
+  [36, 25, 5, 5,  1.4, '#ffffff', '#ffb703'],
+  [27, 20, 6, 7, -0.8, '#ff9e64', '#fff1a8'],
+  [45, 20, 6, 4,  0.9, '#79c0ff', '#ffe08a'],
+  [21, 12, 7, 6,  0.6, '#f778ba', '#ffd166'],
+  [51, 12, 7, 5, -0.7, '#ffd166', '#e85d04'],
+  [36,  8, 9, 8,  0.5, '#ff5c7a', '#ffe08a'],
+];
+const sparkles = [[8, 16], [64, 15], [30, 3], [44, 2], [5, 28], [67, 29], [36, 16], [15, 6], [58, 5]];
+const BX = 36, BY = 30; // saplarin birlestigi yer
+
+function frame(t) {
+  const ch = Array.from({ length: H }, () => Array(W).fill(' '));
+  const col = Array.from({ length: H }, () => Array(W).fill(''));
+  const put = (x, y, c, k) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < H) { ch[y][x] = c; col[y][x] = k; } };
+
+  // saplar: her çiçekten demete doğru, eğime göre karakter
+  for (const [fx, fy] of flowers) {
+    const n = Math.max(Math.abs(BX - fx), BY - fy) * 2;
+    for (let i = 0; i <= n; i++) {
+      const x = fx + (BX - fx) * i / n, y = fy + (BY - fy) * i / n, s = (BX - fx) / Math.max(BY - fy, 1);
+      put(x, y, Math.abs(s) < .4 ? '|' : s > 0 ? '\\' : '/', '#3fb950');
+    }
+    put(fx + (BX - fx) * .5 + (fx < BX ? -1 : 1), fy + (BY - fy) * .5, fx < BX ? '(' : ')', '#56d364');
+  }
+
+  // kağıt külah, demetin altında daralır
+  for (let y = 29; y <= 41; y++) {
+    const half = 13 - (y - 29), l = BX - half, r = BX + half;
+    for (let x = l; x <= r; x++) {
+      const edge = x === l ? '\\' : x === r ? '/' : y === 29 ? '~' : ((x + y) % 4 ? ' ' : '.');
+      put(x, y, edge, x === l || x === r || y === 29 ? '#e6c79c' : '#a68a64');
+    }
+  }
+  for (const [dx, c] of [[-2, '>'], [-1, '{'], [0, 'O'], [1, '}'], [2, '<']]) put(BX + dx, 34, c, '#ff5c7a');
+  put(BX - 2, 35, '/', '#ff5c7a'); put(BX + 2, 35, '\\', '#ff5c7a');
+  for (const dx of [-1, 0, 1]) { put(BX + dx, 42, '|', '#3fb950'); put(BX + dx, 43, dx ? '\'' : '|', '#3fb950'); }
+
+  // çiçek başları: dönen kutupsal yaprak deseni
+  for (const [fx, fy, R, k, sp, pc, cc] of flowers) {
+    const rot = t * sp;
+    for (let dy = -Math.ceil(R / 2); dy <= Math.ceil(R / 2); dy++) for (let dx = -R; dx <= R; dx++) {
+      const x = dx / R, y = dy * 2 / R, r = Math.hypot(x, y), a = Math.atan2(y, x);
+      if (r < .28) { put(fx + dx, fy + dy, r < .14 ? '@' : 'o', cc); continue; }
+      const p = Math.abs(Math.cos(k / 2 * (a - rot))), edge = .6 + .45 * p;
+      if (r > edge) continue;
+      put(fx + dx, fy + dy, RAMP[Math.min(RAMP.length - 1, Math.floor(r / edge * (1.2 - .4 * p) * RAMP.length))], pc);
+    }
+  }
+
+  // çiçek tozu: yerinde dönen yıldızlar
+  sparkles.forEach(([x, y], i) => put(x, y, '.+x*+.'[Math.floor(t * 3 + i * 1.7) % 6], '#f0f6fc'));
+
+  let html = '';
+  for (let y = 0; y < H; y++) {
+    let run = '', cur = null;
+    for (let x = 0; x < W; x++) {
+      if (col[y][x] !== cur) { if (run) html += cur ? `<span style="color:${cur}">${run}</span>` : run; run = ''; cur = col[y][x]; }
+      run += ch[y][x] === '<' ? '&lt;' : ch[y][x] === '>' ? '&gt;' : ch[y][x];
+    }
+    html += (cur ? `<span style="color:${cur}">${run}</span>` : run) + '\n';
+  }
+  art.innerHTML = html;
+}
+
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) frame(0);
+else { let last = 0; (function loop(now) { if (now - last > 40) { frame(now / 1000); last = now; } requestAnimationFrame(loop); })(0); }
+</script>
+</body>
+</html>
