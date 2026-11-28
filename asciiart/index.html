@@ -16,6 +16,7 @@
   input:focus { border-color: #b197fc; background: #ffffff18; }
   button { all: unset; cursor: pointer; padding: .6rem 1rem; border-radius: 999px; background: #ffffff14; border: 1px solid #ffffff26; color: #d0cce8; font: 600 .85rem system-ui, sans-serif; }
   button:hover { background: #ffffff22; }
+  [hidden] { display: none !important; } /* all: unset gizlemeyi ezmesin */
   button:focus-visible { outline: 2px solid #b197fc; outline-offset: 2px; }
   #note { font-size: .75rem; min-height: 1em; margin: -.3rem 0 0; }
   a { color: inherit; text-decoration: none; opacity: .7; }
@@ -562,7 +563,7 @@ const tails = Array.from({ length: 8 }, (_, i) => {
 // rüzgârla eğilen sap eğrisi: uca doğru salınım artar
 function curve(S, s, t) {
   const u = 1 - s, w = s * s;
-  return [0, 1, 2].map(j => u * u * S.s0[j] + 2 * u * s * S.ctrl[j] + s * s * S.top[j] + (j === 0 ? Math.sin(t * 1.1 + S.ph) * w * 2.2 : j === 2 ? Math.cos(t * .9 + S.ph) * w * 1.4 : 0));
+  return [0, 1, 2].map(j => u * u * S.s0[j] + 2 * u * s * S.ctrl[j] + s * s * S.top[j] + (S.off ? S.off[j] : 0) + (j === 0 ? Math.sin(t * 1.1 + S.ph) * w * 2.2 : j === 2 ? Math.cos(t * .9 + S.ph) * w * 1.4 : 0));
 }
 const curveD = (S, s) => [0, 1, 2].map(j => 2 * (1 - s) * (S.ctrl[j] - S.s0[j]) + 2 * s * (S.top[j] - S.ctrl[j]));
 function spike(S, t) { // her halkada küçük tomurcuklar; bazıları açmış
@@ -588,16 +589,24 @@ function tail(S, t) { // tavşan kuyruğu: yumurta biçimli kabarık baş
     splat(P[0] + d[0] * r + Tg[0] * v * 3.4, P[1] + d[1] * r + Tg[1] * v * 3.4, P[2] + d[2] * r + Tg[2] * v * 3.4, d[0] + Tg[0] * v, d[1] + Tg[1] * v, d[2] + Tg[2] * v, FL, FL);
   }
 }
+// lavanta da isim çiçekleri gibi kutunun önünden sırayla, kavisle uçarak gelir
+let lavT = 0;
+function lavFly(S, i) {
+  const e = ease(Math.max(0, Math.min(1, (lavT - i * .04) / 1.2)));
+  S.off = [0, 1, 2].map(j => ([0, -90, 45][j] - S.top[j]) * (1 - e) + (j === 1 ? Math.sin(PI * e) * 16 : 0));
+  return e > 0;
+}
 function drawLavender(t) {
-  for (const S of stems) {
+  for (const [i, S] of stems.entries()) {
+    if (!lavFly(S, i)) continue;
     for (let s = 0; s <= 1 - 26 / S.L; s += .012) lineSplat(curve(S, s, t), curveD(S, s), norm([S.dir[0] + .01, 0, S.dir[2]]), LSTEM);
-    const cut = add(S.s0, S.dir, -(S.s0[1] + 64) / S.dir[1]);
-    seg(S.s0, cut, LSTEM);
+    const s0 = add(S.s0, S.off), cut = add(s0, S.dir, -(S.s0[1] + 64) / S.dir[1]);
+    seg(s0, cut, LSTEM);
     splat(cut[0], cut[1], cut[2], 0, -1, 0, tn('#a3c49a'), null, 'o', .3);
     for (const s of S.leaves) leaflet(curve(S, s, t), norm(add(norm(curveD(S, s)), [S.dir[0] * 6, 0, S.dir[2] * 6], .25)), 11, .9, '#6f9670', 'oval', .9);
     amb = .22; spike(S, t); amb = .15;
   }
-  amb = .25; for (const S of tails) tail(S, t); amb = .15;
+  amb = .25; for (const [i, S] of tails.entries()) if (lavFly(S, i * 5 + 2)) tail(S, t); amb = .15;
 }
 
 // ---------- bağ ve kelebek ----------
@@ -645,7 +654,7 @@ function frame(t) {
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
   amb = .15;
-  if (letters.length || flowers.length) drawNameBouquet(t, dt); else drawLavender(t);
+  if (letters.length || flowers.length) { lavT = 0; drawNameBouquet(t, dt); } else { lavT += dt; drawLavender(t); }
   amb = .3; curId = ++idSeq * 256; tie(t); curId = ++idSeq * 256; butterfly(t); curId = 0; amb = .15;
 
   // arka plan: yıldızlar ve süzülen minik çiçekler (yalnız boş hücrelere)
