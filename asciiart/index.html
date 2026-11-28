@@ -9,7 +9,7 @@
 <style>
   html, body { height: 100%; margin: 0; }
   body { display: grid; place-items: center; align-content: center; gap: .7rem; background: radial-gradient(ellipse at 50% 35%, #1d1a33, #0b0c14 70%); color: #8b88a8; font: 500 .9rem system-ui, sans-serif; overflow: hidden; }
-  pre { margin: 0; font: 700 min(.84vh, 1.3vw)/1 ui-monospace, Consolas, monospace; }
+  pre { margin: 0; font: 700 min(.7vh, 1.04vw)/1 ui-monospace, Consolas, monospace; }
   form { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; }
   input { font: 600 1.05rem system-ui, sans-serif; padding: .6rem 1.1rem; width: min(70vw, 300px); border-radius: 999px; border: 1px solid #ffffff26; background: #ffffff10; color: #f1f0ff; outline: none; text-align: center; letter-spacing: .04em; }
   input::placeholder { color: #8b88a8; }
@@ -33,7 +33,8 @@
 <a href="/">← fadimrak</a>
 <script>
 // Gerçek 3B: her parça noktalara bölünür, döndürülür, z-tamponuyla çizilir, ışığa göre karakter seçilir.
-const W = 120, H = 88, CX = 60, CY = 46, VS = .6, PI = Math.PI; // VS: dünya birimi -> satır (karakter 0.6 en / 1 boy)
+const W = 150, H = 106, CX = 75, CY = 54, VS = .6, K = 1.25, PI = Math.PI; // VS: dünya birimi -> satır (karakter 0.6 en / 1 boy), K: büyütme
+const ST = 1 / K; // örnekleme aralığı büyütmeyle sıklaşır, delik kalmasın
 const RAMP = '.,-~:;=!*#$@';
 const art = document.getElementById('art');
 const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
@@ -53,18 +54,23 @@ const mix = (a, b, f) => { const k = a + b + f; let r = MIX.get(k); if (!r) { r 
 const tn = h => { let r = TN.get(h); if (!r) TN.set(h, r = [mix(h, '#000000', .5), h, mix(h, '#ffffff', .55)]); return r; };
 const bk = h => { let r = BKM.get(h); if (!r) BKM.set(h, r = tn(h).map(c => mix(c, '#15141f', .5))); return r; };
 
-let ch, col, zb, cT, sT, cA, sA, amb = .15; // amb: ortam ışığı
+let ch, col, zb, idb, dkb, cT, sT, cA, sA, amb = .15, curId = 0, idSeq = 0; // amb: ortam ışığı; idb: hangi yaprak (kenar çizgisi için)
+const HV = norm([LT[0], LT[1], LT[2] + 1]); // parlama için yarı vektör
+// beş tonlu gölge: [gölge, orta, ışık] üçlüsünün arasına iki ara ton
+const T5 = new WeakMap(), t5 = t => { let r = T5.get(t); if (!r) T5.set(t, r = [t[0], mix(t[0], t[1], .5), t[1], mix(t[1], t[2], .5), t[2]]); return r; };
 // noktayı döndür, yansıt, z-testi yap, ışığa göre karakter ve ton seç
 function splat(x, y, z, nx, ny, nz, tone, back, over, bias = 0) {
   const x1 = x * cT + z * sT, z1 = -x * sT + z * cT, py = y * cA - z1 * sA, pz = y * sA + z1 * cA + bias;
-  const s = 1 + pz / 400, cx = Math.round(CX + x1 * s), cy = Math.round(CY - py * VS * s);
+  const s = (1 + pz / 400) * K, cx = Math.round(CX + x1 * s), cy = Math.round(CY - py * VS * s);
   if (cx < 0 || cx >= W || cy < 0 || cy >= H) return;
   const i = cy * W + cx;
   if (pz <= zb[i]) return;
   let mx = nx * cT + nz * sT; const m1 = -nx * sT + nz * cT; let my = ny * cA - m1 * sA, mz = ny * sA + m1 * cA, t = tone;
   if (mz < 0) { mx = -mx; my = -my; mz = -mz; if (back) t = back; } // arka yüz
-  const l = Math.max(0, (mx * LT[0] + my * LT[1] + mz * LT[2]) / (Math.hypot(mx, my, mz) || 1)) * .78 + amb;
-  zb[i] = pz; ch[i] = over || RAMP[Math.min(11, Math.floor(l * 12))]; col[i] = l > .72 ? t[2] : l > .42 ? t[1] : t[0];
+  const ln = Math.hypot(mx, my, mz) || 1, sp = Math.max(0, (mx * HV[0] + my * HV[1] + mz * HV[2]) / ln) ** 24 * .3;
+  const l = Math.max(0, (mx * LT[0] + my * LT[1] + mz * LT[2]) / ln) * .78 + amb + sp, f = t5(t);
+  zb[i] = pz; idb[i] = curId; dkb[i] = f[0]; ch[i] = over || RAMP[Math.min(11, Math.floor(l * 12))];
+  col[i] = f[l > .8 ? 4 : l > .64 ? 3 : l > .48 ? 2 : l > .32 ? 1 : 0];
 }
 // ince çizgi: karakter yansıtılmış yöne göre
 function lineSplat(p, d, nrm, k) {
@@ -73,7 +79,7 @@ function lineSplat(p, d, nrm, k) {
   splat(p[0], p[1], p[2], nrm[0], nrm[1], nrm[2], k, k, a < PI / 8 || a > 7 * PI / 8 ? '-' : a < 3 * PI / 8 ? '\\' : a < 5 * PI / 8 ? '|' : '/');
 }
 function seg(a, b, k) {
-  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.ceil(Math.hypot(...d) / .5);
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.ceil(Math.hypot(...d) / (.5 * ST));
   for (let i = 0; i <= n; i++) { const p = add(a, d, i / n); lineSplat(p, d, norm([p[0] || .1, 0, p[2]]), k); }
 }
 const quad = (a, c, b, s) => a.map((_, j) => (1 - s) * (1 - s) * a[j] + 2 * (1 - s) * s * c[j] + s * s * b[j]);
@@ -85,11 +91,14 @@ const quadD = (a, c, b, s) => a.map((_, j) => 2 * (1 - s) * (c[j] - a[j]) + 2 * 
 // enine kıvrım, fırfır, saçaklı kenar ve desen her katmanda ayrı. Normal analitik türevden.
 function bloom(C, n, R, layers, cen, rot0) {
   const [u, v] = basis(n);
-  for (const L of layers) {
+  const base = ++idSeq * 256;
+  layers.forEach((L, li) => {
     const k = L.k, sector = 2 * PI / k, RL = R * (L.r ?? 1), rot = rot0 + (L.rot || 0);
     const cup = L.cup || 0, flare = L.flare || 0, ruf = L.ruf || 0, rm = L.rufm || 9, curl = L.curl || 0, lift = (L.lift || 0) * R;
-    const lim = RL * (L.lens ? Math.max(...L.lens) : 1) * (1 + (L.frill || 0)), st = Math.max(.24, Math.min(.4, RL / 6));
-    const back = bk(L.back || L.pal);
+    const lim = RL * (L.lens ? Math.max(...L.lens) : 1) * (1 + (L.frill || 0)), st = Math.max(.24, Math.min(.4, RL / 6)) * ST;
+    const back = bk(L.back || L.pal), vein = L.vein ?? k <= 8;
+    // dipte biraz koyu, uçta biraz açık, ortada damar
+    const pv = mix(L.pal, '#000000', .22), pb = mix(L.pal, '#2a1030', .2), pt = mix(L.pal, '#ffffff', .14);
     for (let ly = -lim; ly <= lim; ly += st) for (let lx = -lim; lx <= lim; lx += st) {
       const rho = Math.hypot(lx, ly);
       if (rho > lim || rho < .01) continue;
@@ -105,13 +114,15 @@ function bloom(C, n, R, layers, cen, rot0) {
       const h = lift + sR * (cup * rr - flare * rr * rr + alt * rr + ruf * rr * sm + curl * dd * dd * rr);
       const dhr = cup - 2 * flare * rr + alt + ruf * sm + curl * dd * dd;
       const dht = (ruf * rr * rm * Math.cos(a * rm) * sR + sR * curl * 4 * dd / sector * rr) / rho;
-      const hex = (L.pat && L.pat(rr, dd, idx, a)) || (rr > .9 && L.tip ? L.tip : L.pal);
+      curId = base + li * 32 + idx + 1;
+      const hex = (L.pat && L.pat(rr, dd, idx, a)) || (rr > .9 && L.tip ? L.tip : vein && Math.abs(dd) < .07 && rr > .18 && rr < .85 ? pv : rr < .26 ? pb : rr > .76 ? pt : L.pal);
       const ca = Math.cos(a), sa = Math.sin(a);
       const r0 = u[0] * ca + v[0] * sa, r1 = u[1] * ca + v[1] * sa, r2 = u[2] * ca + v[2] * sa, t0 = v[0] * ca - u[0] * sa, t1 = v[1] * ca - u[1] * sa, t2 = v[2] * ca - u[2] * sa;
       splat(C[0] + r0 * rho + n[0] * h, C[1] + r1 * rho + n[1] * h, C[2] + r2 * rho + n[2] * h,
         n[0] - r0 * dhr - t0 * dht, n[1] - r1 * dhr - t1 * dht, n[2] - r2 * dhr - t2 * dht, tn(hex), back);
     }
-  }
+  });
+  curId = base + 255;
   if (cen) centers(C, n, u, v, R, cen, rot0);
 }
 
@@ -120,7 +131,7 @@ function centers(C, n, u, v, R, list, rot) {
   for (const c of list) {
     const z0 = (c.z || 0) * R;
     if (c.type === 'disc') {
-      const cr = c.r * R, hh = (c.h ?? .15) * R, st = Math.max(.24, cr / 5);
+      const cr = c.r * R, hh = (c.h ?? .15) * R, st = Math.max(.24, cr / 5) * ST;
       for (let ly = -cr; ly <= cr; ly += st) for (let lx = -cr; lx <= cr; lx += st) {
         const rho = Math.hypot(lx, ly);
         if (rho > cr) continue;
@@ -131,9 +142,9 @@ function centers(C, n, u, v, R, list, rot) {
       }
     } else if (c.type === 'trumpet') {
       const r0 = c.r * R, L = c.len * R;
-      for (let t = 0; t <= 1; t += Math.min(.25, .3 / L)) {
+      for (let t = 0; t <= 1; t += Math.min(.25, .3 * ST / L)) {
         const rad = r0 * (1 + .45 * t * t);
-        for (let a = 0; a < 2 * PI; a += .35 / rad) {
+        for (let a = 0; a < 2 * PI; a += .35 * ST / rad) {
           const ca = Math.cos(a), sa = Math.sin(a), r = [u[0] * ca + v[0] * sa, u[1] * ca + v[1] * sa, u[2] * ca + v[2] * sa];
           const p = add(add(C, n, z0 + t * L), r, rad * (1 + .1 * Math.sin(a * 12) * t * t)), nm = add(r, n, -.4 * t);
           splat(p[0], p[1], p[2], nm[0], nm[1], nm[2], tn(t > .85 && c.rim ? c.rim : c.pal), bk(c.pal), null, .1);
@@ -154,9 +165,10 @@ function centers(C, n, u, v, R, list, rot) {
 // çan biçimli çiçek (sümbül, vadi zambağı, jakaranda, hanımeli borusu): ağzı loblu ve dışa açık
 function bell(C, ax, len, r0, r1, hex, lobes = 6) {
   const [u, v] = basis(ax), P = tn(hex), Bk = bk(hex);
-  for (let t = 0; t <= 1; t += Math.min(.2, .3 / len)) {
+  curId = ++idSeq * 256;
+  for (let t = 0; t <= 1; t += Math.min(.2, .3 * ST / len)) {
     const rad0 = r0 + (r1 - r0) * t * t;
-    for (let a = 0; a < 2 * PI; a += Math.min(.8, .4 / Math.max(rad0, .2))) {
+    for (let a = 0; a < 2 * PI; a += Math.min(.8, .4 * ST / Math.max(rad0, .2))) {
       const ca = Math.cos(a), sa = Math.sin(a), r = [u[0] * ca + v[0] * sa, u[1] * ca + v[1] * sa, u[2] * ca + v[2] * sa];
       const fl = t > .75 ? .5 * ((t - .75) / .25) ** 2 * (.5 + .5 * Math.abs(Math.cos(lobes / 2 * a))) : 0;
       const p = add(add(C, ax, t * len), r, rad0 * (1 + fl)), nm = add(r, ax, -(r1 - r0) * 2 * t / len - fl * 1.5);
@@ -168,7 +180,8 @@ function bell(C, ax, len, r0, r1, hex, lobes = 6) {
 // yaprak: oval, şerit, kalp; kenar tırtığı ve sarkma ayarlı, orta damar açık renk
 function leaflet(b, d, L, Wd, hex, shape = 'oval', droop = .6, serr = 0) {
   const s = norm(cross(d, Math.abs(d[1]) > .97 ? [1, 0, 0] : [0, 1, 0])), m = cross(s, d), P = tn(hex), Bk = bk(hex), mid = tn(mix(hex, '#ffffff', .35));
-  const su = Math.max(.02, .3 / L), sw = Math.min(.25, .4 / Wd);
+  const su = Math.max(.015, .3 * ST / L), sw = Math.min(.25, .4 * ST / Wd);
+  curId = ++idSeq * 256;
   for (let u = 0; u <= 1; u += su) {
     const wid = Wd * (shape === 'strap' ? Math.min(1, u * 8) * (u < .75 ? 1 : Math.sqrt(Math.max(0, 1 - ((u - .75) / .25) ** 2)))
       : shape === 'heart' ? Math.sin(PI * u ** .6) : Math.sin(PI * u ** .85)) * (1 + serr * Math.sin(u * 40));
@@ -191,7 +204,7 @@ function roseLeaf(p, tg, out) {
 function roseHead(C, n, R, o, hex, rot, lens, tight) {
   const [u, v] = basis(n), k = lens.length;
   const P = tn(hex), CR = tn(mix(hex, '#2a2a33', .35)), LIP = tn(mix(hex, '#ffffff', .45)), HE = tn(mix(hex, '#ffd166', .3)), BK = bk(hex), CAL = tn('#2f7d44');
-  const RE = R * (.5 + .5 * o), rb = .45 - .15 * o, coreH = R * (.5 + .25 * (1 - o)), cupk = .95 - .6 * o, flare = .75 * o * o, st = Math.max(.26, Math.min(.38, RE / 6));
+  const RE = R * (.5 + .5 * o), rb = .45 - .15 * o, coreH = R * (.5 + .25 * (1 - o)), cupk = .95 - .6 * o, flare = .75 * o * o, st = Math.max(.26, Math.min(.38, RE / 6)) * ST, base = ++idSeq * 256;
   for (let ly = -RE * 1.1; ly <= RE * 1.1; ly += st) for (let lx = -RE * 1.1; lx <= RE * 1.1; lx += st) {
     const rho = Math.hypot(lx, ly), r = rho / RE;
     if (r > 1.1) continue;
@@ -200,14 +213,14 @@ function roseHead(C, n, R, o, hex, rot, lens, tight) {
     if (r < rb) {
       h = coreH * (1 - .5 * (r / rb) ** 2); sl = -coreH * r / (rb * rb) / RE;
       const s = (((a - rot) / (2 * PI) + r * tight) % 1 + 1) % 1;
-      tone = r < .1 ? HE : s < .15 ? CR : P;
+      tone = r < .1 ? HE : s < .15 ? CR : P; curId = base + 1;
     } else {
       const pa = ((a - rot) % (2 * PI) + 2 * PI) % (2 * PI), idx = Math.floor(pa / (2 * PI / k)) % k, p = Math.abs(Math.cos(k / 2 * (a - rot)));
       const e = (.78 + .22 * Math.sqrt(p)) * lens[idx];
       if (r > e) continue;
       const tt = (r - rb) / (1 - rb), p2 = Math.abs(Math.cos(k / 2 * (a - rot - PI / k)));
       h = coreH * .5 + R * (cupk * tt - flare * tt * tt); sl = R * (cupk - 2 * flare * tt) / ((1 - rb) * RE);
-      tone = p < .2 || (tt < .35 && p2 < .15) ? CR : r / e > .9 ? LIP : P;
+      tone = p < .2 || (tt < .35 && p2 < .15) ? CR : r / e > .9 ? LIP : P; curId = base + 2 + idx;
     }
     const ox = u[0] * lx + v[0] * ly, oy = u[1] * lx + v[1] * ly, oz = u[2] * lx + v[2] * ly, q = rho ? sl / rho : 0;
     splat(C[0] + ox + n[0] * h, C[1] + oy + n[1] * h, C[2] + oz + n[2] * h, n[0] - ox * q, n[1] - oy * q, n[2] - oz * q, tone, r < .5 ? CAL : BK);
@@ -512,14 +525,15 @@ function drawNameBouquet(t, dt) {
     F.big = F.big ? F.big + (sl.big - F.big) * g : sl.big; F.R = F.R0 * F.big * (.25 + .75 * e); F.r = F.rot + (1 - e) * 8;
     const s0 = lerp(add(S, [0, -12, 0]), F.s0, e), end = add(C, n, -F.R * .3), ctrl = add(lerp(s0, end, .5), [F.dir[0] * 3, 0, F.dir[2] * 3]);
     const SC = tn(F.sp.stem || '#3f7d4e');
-    for (let s = 0; s <= 1; s += .015) lineSplat(quad(s0, ctrl, end, s), quadD(s0, ctrl, end, s), norm([F.dir[0] + .01, 0, F.dir[2]]), SC);
+    curId = ++idSeq * 256;
+    for (let s = 0; s <= 1; s += .01) lineSplat(quad(s0, ctrl, end, s), quadD(s0, ctrl, end, s), norm([F.dir[0] + .01, 0, F.dir[2]]), SC);
     if (e > .6) stemLeaves(F, s0, ctrl, end);
     if (e > .97 && !F.leaving) { // bağın altında: aynı yönde aşağı uzar, kesik uçla biter
       const dn = norm(quadD(s0, ctrl, end, 0)), cut = add(s0, dn, -(s0[1] + 64) / Math.max(dn[1], .4));
       seg(s0, cut, SC);
       splat(cut[0], cut[1], cut[2], 0, -1, 0, tn('#a3c49a'), null, 'o', .3);
     }
-    amb = .2;
+    amb = .27;
     F.sp.draw(F, C, n, t);
     amb = .15;
   }
@@ -567,7 +581,7 @@ function spike(S, t) { // her halkada küçük tomurcuklar; bazıları açmış
 }
 function tail(S, t) { // tavşan kuyruğu: yumurta biçimli kabarık baş
   const FL = tn('#e8dcc0');
-  for (let s = 0; s <= .93; s += .015) lineSplat(curve(S, s, t), curveD(S, s), [1, 0, 0], LSTEM);
+  for (let s = 0; s <= .93; s += .01) lineSplat(curve(S, s, t), curveD(S, s), [1, 0, 0], LSTEM);
   const P = curve(S, .97, t), Tg = norm(curveD(S, .97)), e1 = norm(cross(Tg, [0, 0, 1])), e2 = cross(Tg, e1);
   for (let v = -1; v <= 1; v += .1) for (let a = 0; a < 2 * PI; a += .35) {
     const r = 1.8 * Math.sqrt(1 - v * v) * (1 + .15 * Math.sin(a * 5 + v * 9)), c = Math.cos(a), sn = Math.sin(a), d = [e1[0] * c + e2[0] * sn, e1[1] * c + e2[1] * sn, e1[2] * c + e2[2] * sn];
@@ -621,22 +635,30 @@ function butterfly(t) { // buketin çevresinde dolanır, kanatlarını çırpar
 }
 
 const stars = Array.from({ length: 55 }, () => [Math.floor(rnd() * W), Math.floor(rnd() * H), rnd() * 6]);
-const fall = Array.from({ length: 10 }, () => [8 + rnd() * 104, rnd() * 80, .4 + rnd() * .6]);
+const fall = Array.from({ length: 12 }, () => [8 + rnd() * 134, rnd() * 96, .4 + rnd() * .6]);
 let lastT = 0;
 function frame(t) {
   const dt = Math.max(0, Math.min(.1, t - lastT)); lastT = t;
   ch = new Array(W * H).fill(' '); col = new Array(W * H).fill(''); zb = new Float32Array(W * H).fill(-Infinity);
+  idb = new Int32Array(W * H); dkb = new Array(W * H); idSeq = 0; curId = 0;
   const T = t * .33, tilt = (letters.length ? .34 : .24) + .1 * Math.sin(t * .37);
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
   amb = .15;
   if (letters.length || flowers.length) drawNameBouquet(t, dt); else drawLavender(t);
-  amb = .3; tie(t); butterfly(t); amb = .15;
+  amb = .3; curId = ++idSeq * 256; tie(t); curId = ++idSeq * 256; butterfly(t); curId = 0; amb = .15;
 
   // arka plan: yıldızlar ve süzülen minik çiçekler (yalnız boş hücrelere)
+  // üst üste binen yaprakların önde kalanının kenarı koyulaşır: her yaprak ayrı seçilir
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, id = idb[i];
+    if (!id) continue;
+    const z = zb[i] - .6;
+    for (const j of [i - 1, i + 1, i - W, i + W]) if (idb[j] && idb[j] !== id && zb[j] < z) { col[i] = dkb[i]; break; }
+  }
   for (const [x, y, ph] of stars) { const v = Math.sin(t * 1.5 + ph), i = y * W + x; if (v > -.2 && zb[i] === -Infinity) { ch[i] = v > .85 ? '*' : v > .4 ? '+' : '.'; col[i] = v > .6 ? '#8b88a8' : '#34324a'; } }
   fall.forEach(([x0, off, sp], i) => {
-    const y = Math.round((t * sp * 3 + off) % 82 + 3), x = Math.round(x0 + Math.sin(t * .9 + i) * 4), j = y * W + x;
+    const y = Math.round((t * sp * 3 + off) % 98 + 3), x = Math.round(x0 + Math.sin(t * .9 + i) * 4), j = y * W + x;
     if (x >= 0 && x < W && y < H && zb[j] === -Infinity) { ch[j] = '.o*o'[Math.floor(t * 3 + i) & 3]; col[j] = i & 1 ? '#a78bfa' : '#c9b6ff'; }
   });
 
