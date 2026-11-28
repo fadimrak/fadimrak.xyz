@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <style>
   html, body { height: 100%; margin: 0; }
-  body { display: grid; place-items: center; align-content: center; gap: .7rem; background: radial-gradient(ellipse at 50% 35%, #1d1a33, #0b0c14 70%); color: #8b88a8; font: 500 .9rem system-ui, sans-serif; overflow: hidden; }
+  body { display: grid; place-items: center; align-content: center; gap: .7rem; min-height: 100%; background: radial-gradient(ellipse at 50% 35%, #1d1a33, #0b0c14 70%); color: #8b88a8; font: 500 .9rem system-ui, sans-serif; overflow-x: hidden; }
   pre { margin: 0; font: 700 12px/1 ui-monospace, Consolas, monospace; }
   form { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; }
   input { font: 600 1.05rem system-ui, sans-serif; padding: .6rem 1.1rem; width: min(70vw, 300px); border-radius: 999px; border: 1px solid #ffffff26; background: #ffffff10; color: #f1f0ff; outline: none; text-align: center; letter-spacing: .04em; }
@@ -34,14 +34,16 @@
 <script>
 // Gerçek 3B: her parça noktalara bölünür, döndürülür, z-tamponuyla çizilir, ışığa göre karakter seçilir.
 const VS = .6, PI = Math.PI; // VS: dünya birimi -> satır (karakter 0.6 en / 1 boy)
-// ızgara ekrana göre: yazı masaüstünde 13-14px, ızgara ekranı doldurur; K buketi ızgaraya sığdıran büyütme,
-// ST örnekleme aralığı (büyütme arttıkça sıklaşır, delik kalmasın)
+const ALPHA = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ';
+// Izgara ve örnekleme aralığı, ekran ile buketin genişliğine göre ölçeklenir.
 let W, H, CX, CY, K, ST;
 function layout() {
-  const f = Math.max(6, Math.min(13, innerHeight * .0115, innerWidth / (.6 * 84)));
+  const count = [...document.getElementById('name').value.toLocaleUpperCase('tr')].filter(c => ALPHA.includes(c)).slice(0, 20).length;
+  const f = Math.max(4, Math.min(13, innerHeight * .0115, innerWidth / (.6 * 100)));
   document.getElementById('art').style.fontSize = f + 'px';
   W = Math.min(240, Math.floor(innerWidth * .96 / (.6 * f))); H = Math.max(40, Math.floor(innerHeight * .76 / f));
-  K = Math.min(H / 56, W / 82); ST = 1 / K; CX = W >> 1; CY = Math.round(H / 2 - 2.4 * K);
+  K = Math.min(H / (count ? (count <= 2 ? 66 : 82) : 56), W / (count ? Math.max(82, Math.ceil(Math.sqrt(count)) * 27 + 20) : 82));
+  ST = 1 / K; CX = W >> 1; CY = Math.round(H / 2 - (count ? 1 : 2.4) * K);
 }
 layout(); addEventListener('resize', layout);
 const RAMP = '.,:;=+*%#@';
@@ -60,7 +62,7 @@ const mkRnd = sd => { let s = sd % 2147483646 + 1; return () => (s = s * 16807 %
 // renkler: tek bir orta tondan [gölge, orta, ışık] üçlüsü ve arka yüz tonu türetilir (önbellekli)
 const MIX = new Map(), TN = new Map(), BKM = new Map();
 const mix = (a, b, f) => { const k = a + b + f; let r = MIX.get(k); if (!r) { r = '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - f) + parseInt(b.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join(''); MIX.set(k, r); } return r; };
-const tn = h => { let r = TN.get(h); if (!r) TN.set(h, r = [mix(h, '#000000', .5), h, mix(h, '#ffffff', .55)]); return r; };
+const tn = h => { let r = TN.get(h); if (!r) TN.set(h, r = [mix(h, '#15141f', .28), h, mix(h, '#ffffff', .38)]); return r; };
 const bk = h => { let r = BKM.get(h); if (!r) BKM.set(h, r = tn(h).map(c => mix(c, '#15141f', .5))); return r; };
 
 let ch, col, zb, idb, dkb, cT, sT, cA, sA, amb = .15, curId = 0, idSeq = 0; // amb: ortam ışığı; idb: hangi yaprak (kenar çizgisi için)
@@ -98,48 +100,40 @@ const quadD = (a, c, b, s) => a.map((_, j) => 2 * (1 - s) * (c[j] - a[j]) + 2 * 
 
 // ---------- çiçek parçaları ----------
 
-// taç yaprak katmanları: yaprak sayısı, biçimi (yuvarlak / sivri / şerit), çanak, dışa kıvrılma,
-// enine kıvrım, fırfır, saçaklı kenar ve desen her katmanda ayrı. Normal analitik türevden.
+// Her taç yaprağı ayrı bir yüzey: aralardaki boşluklar silueti okunur tutar.
 function bloom(C, n, R, layers, cen, rot0) {
-  const [u, v] = basis(n);
-  const base = ++idSeq * 256;
+  const [u, v] = basis(n), base = ++idSeq * 256;
   layers.forEach((L, li) => {
-    const k = L.k, sector = 2 * PI / k, RL = R * (L.r ?? 1), rot = rot0 + (L.rot || 0);
-    const cup = L.cup || 0, flare = L.flare || 0, ruf = L.ruf || 0, rm = L.rufm || 9, curl = L.curl || 0, lift = (L.lift || 0) * R;
-    const lim = RL * (L.lens ? Math.max(...L.lens) : 1) * (1 + (L.frill || 0)), st = Math.max(.24, Math.min(.55, RL / 5)) * ST; // hücre ~0.85 birim: aralık hep bunun altında, delik kalmaz
-    // ince/sivri yapraklar yönlerine bakan çizgi karakterleriyle çizilir: papatya, dalya ışınsal görünür
-    const back = bk(L.back || L.pal), vein = L.vein ?? k <= 8, lines = L.lines ?? (L.shape === 'strap' || L.shape === 'point');
-    // dipte biraz koyu, uçta biraz açık, ortada damar
-    const pv = mix(L.pal, '#000000', .22), pb = mix(L.pal, '#2a1030', .2), pt = mix(L.pal, '#ffffff', .14);
-    for (let ly = -lim; ly <= lim; ly += st) for (let lx = -lim; lx <= lim; lx += st) {
-      const rho = Math.hypot(lx, ly);
-      if (rho > lim || rho < .01) continue;
-      const a = Math.atan2(ly, lx), ar = ((a - rot) % (2 * PI) + 2 * PI) % (2 * PI), idx = Math.floor(ar / sector) % k, dd = (ar - idx * sector) / sector * 2 - 1;
-      const len = L.lens ? L.lens[idx % L.lens.length] : 1;
-      let rr = rho / (RL * len);
-      if (L.frill) rr /= 1 + L.frill * Math.abs(Math.sin(a * (L.frillN || 60)));
-      if (rr > 1) continue;
-      const wm = L.w ?? 1, w = L.shape === 'point' ? wm * Math.pow(Math.sin(PI * Math.pow(rr, .7)), .7)
-        : L.shape === 'strap' ? wm * (rr < .8 ? 1 : Math.sqrt(Math.max(0, 1 - ((rr - .8) / .2) ** 2))) : wm * Math.sqrt(1 - rr * rr);
-      if (Math.abs(dd) > w && rr > .12) continue;
-      const alt = L.alt ? (idx & 1 ? -L.alt : L.alt) : 0, sm = Math.sin(a * rm), sR = RL * len;
-      const h = lift + sR * (cup * rr - flare * rr * rr + alt * rr + ruf * rr * sm + curl * dd * dd * rr);
-      const dhr = cup - 2 * flare * rr + alt + ruf * sm + curl * dd * dd;
-      const dht = (ruf * rr * rm * Math.cos(a * rm) * sR + sR * curl * 4 * dd / sector * rr) / rho;
-      curId = base + li * 32 + idx + 1;
-      const isVein = vein && Math.abs(dd) < .07 && rr > .18 && rr < .85;
-      // yuvarlak yapraklarda kenar: ucu yaprağa teğet, yanları ışınsal çizgiyle çizilir (el çizimi gibi)
-      const rim = !lines && rr > .2 ? (rr > .9 ? 1 : Math.abs(dd) > w * .84 && w < 1 ? 2 : 0) : 0;
-      const hex = (L.pat && L.pat(rr, dd, idx, a)) || (rr > .9 && L.tip ? L.tip : isVein || rim ? pv : rr < .26 ? pb : rr > .76 ? pt : L.pal);
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const r0 = u[0] * ca + v[0] * sa, r1 = u[1] * ca + v[1] * sa, r2 = u[2] * ca + v[2] * sa, t0 = v[0] * ca - u[0] * sa, t1 = v[1] * ca - u[1] * sa, t2 = v[2] * ca - u[2] * sa;
-      splat(C[0] + r0 * rho + n[0] * h, C[1] + r1 * rho + n[1] * h, C[2] + r2 * rho + n[2] * h,
-        n[0] - r0 * dhr - t0 * dht, n[1] - r1 * dhr - t1 * dht, n[2] - r2 * dhr - t2 * dht, tn(hex), back,
-        rim === 1 ? dirChar(t0, t1, t2) : (lines && rr > .15) || isVein || rim ? dirChar(r0 + n[0] * dhr, r1 + n[1] * dhr, r2 + n[2] * dhr) : null);
+    const RL = R * (L.r ?? 1), back = bk(L.back || L.pal);
+    const edgeColor = mix(L.pal, '#28152d', .32), highlight = mix(L.pal, '#ffffff', .18);
+    const step = Math.min(.12, .35 * ST / RL);
+    for (let j = 0; j < L.k; j++) {
+      const a = rot0 + (L.rot || 0) + (j + .5) * 2 * PI / L.k;
+      const radial = add(u.map(x => x * Math.cos(a)), v, Math.sin(a));
+      const side = add(v.map(x => x * Math.cos(a)), u, -Math.sin(a));
+      const len = RL * (L.lens ? L.lens[j % L.lens.length] : 1);
+      const width = RL * Math.sin(PI / L.k) * (L.w ?? 1) * .85;
+      curId = base + li * 32 + j + 1;
+      for (let t = .08; t <= 1; t += step) {
+        const profile = L.shape === 'strap' ? Math.sin(PI * t) ** .35
+          : L.shape === 'point' ? Math.sin(PI * t) : Math.sin(PI * t) ** .6;
+        const half = width * profile, across = Math.min(.3, .35 * ST / Math.max(half, .1));
+        for (let w = -1; w <= 1; w += across) {
+          const frill = 1 + (L.frill || 0) * Math.sin(t * (L.frillN || 30));
+          const h = R * (li * .12 + (L.lift || 0)) + len * (.16 * Math.sin(PI * t)
+            + (L.cup || 0) * .12 * t - (L.flare || 0) * .12 * t * t + (L.curl || 0) * .15 * w * w);
+          const p = add(add(add(C, radial, len * t), side, half * w * frill), n, h);
+          const edge = Math.abs(w) > .83 || t > .94;
+          const hex = (L.pat && L.pat(t, w, j, a)) || (L.tip && t > .87 ? L.tip
+            : edge ? edgeColor : Math.abs(w) < .5 ? highlight : L.pal);
+          const normal = norm(add(add(n, side, -w * .45), radial, -.25 * Math.cos(PI * t)));
+          splat(...p, ...normal, tn(hex), back, edge ? '.' : null);
+        }
+      }
     }
   });
   curId = base + 255;
-  if (cen) centers(C, n, u, v, R, cen, rot0);
+  if (cen) centers(add(C, n, layers.length * R * .12), n, u, v, R, cen, rot0);
 }
 
 // göbekler: tohumlu disk, borazan (nergis), ya da başçıklı erkek organlar
@@ -216,36 +210,14 @@ function roseLeaf(p, tg, out) {
   leaflet(add(p, st, 8), st, 6.2, 2.7, '#1f6f3a', 'oval', .6, .1);
 }
 
-// gül: sarmal göbek, çevrede uzunlukları farklı taç yapraklar; tomurcukta sarılı, açtıkça kıvrık
-function roseHead(C, n, R, o, hex, rot, lens, tight) {
-  const [u, v] = basis(n), k = lens.length;
-  const P = tn(hex), CR = tn(mix(hex, '#2a2a33', .35)), LIP = tn(mix(hex, '#ffffff', .45)), HE = tn(mix(hex, '#ffd166', .3)), BK = bk(hex), CAL = tn('#2f7d44');
-  const RE = R * (.5 + .5 * o), rb = .45 - .15 * o, coreH = R * (.5 + .25 * (1 - o)), cupk = .95 - .6 * o, flare = .75 * o * o, st = Math.max(.26, Math.min(.55, RE / 5)) * ST, base = ++idSeq * 256;
-  for (let ly = -RE * 1.1; ly <= RE * 1.1; ly += st) for (let lx = -RE * 1.1; lx <= RE * 1.1; lx += st) {
-    const rho = Math.hypot(lx, ly), r = rho / RE;
-    if (r > 1.1) continue;
-    const a = Math.atan2(ly, lx);
-    let h, sl, tone;
-    if (r < rb) {
-      h = coreH * (1 - .5 * (r / rb) ** 2); sl = -coreH * r / (rb * rb) / RE;
-      const s = (((a - rot) / (2 * PI) + r * tight) % 1 + 1) % 1;
-      tone = r < .1 ? HE : s < .15 ? CR : P; curId = base + 1;
-    } else {
-      const pa = ((a - rot) % (2 * PI) + 2 * PI) % (2 * PI), idx = Math.floor(pa / (2 * PI / k)) % k, p = Math.abs(Math.cos(k / 2 * (a - rot)));
-      const e = (.78 + .22 * Math.sqrt(p)) * lens[idx];
-      if (r > e) continue;
-      const tt = (r - rb) / (1 - rb), p2 = Math.abs(Math.cos(k / 2 * (a - rot - PI / k)));
-      h = coreH * .5 + R * (cupk * tt - flare * tt * tt); sl = R * (cupk - 2 * flare * tt) / ((1 - rb) * RE);
-      tone = p < .2 || (tt < .35 && p2 < .15) ? CR : r / e > .9 ? LIP : P; curId = base + 2 + idx;
-    }
-    const ox = u[0] * lx + v[0] * ly, oy = u[1] * lx + v[1] * ly, oz = u[2] * lx + v[2] * ly, q = rho ? sl / rho : 0;
-    splat(C[0] + ox + n[0] * h, C[1] + oy + n[1] * h, C[2] + oz + n[2] * h, n[0] - ox * q, n[1] - oy * q, n[2] - oz * q, tone, r < .5 ? CAL : BK);
-  }
-  for (let i = 0; i < 5; i++) { // çanak yapraklar
-    const a = rot + i * 2 * PI / 5, rd = add(u.map(x => x * Math.cos(a)), v, Math.sin(a));
-    const d = norm(add(rd.map(x => x * .8), n, o > .4 ? -.6 : .5)), b0 = add(C, n, -R * .15), L = R * (.5 + .2 * (1 - o));
-    for (let s = 0; s <= 1; s += .1) lineSplat(add(b0, d, L * s), d, rd, CAL);
-  }
+// Gülün birbirini saran, açık kenarlı taç yaprakları.
+function roseHead(C, n, R, o, hex, rot) {
+  const layers = Array.from({ length: 4 }, (_, i) => ({
+    k: 5, r: 1 - i * .22, rot: i * 1.1, shape: 'round', w: 1.65,
+    cup: .4 + i * .3, curl: .2, pal: mix(hex, '#f8bdd2', i * .08),
+    tip: mix(hex, '#ffffff', .3)
+  }));
+  bloom(C, n, R * (.85 + o * .15), layers, null, rot);
 }
 
 // küme: bir başın çevresinde küçük çiçekler, her biri kendi sapçığıyla
@@ -253,7 +225,7 @@ function cluster(F, C, n, count, spread, size, fn) {
   const [u, v] = basis(n), S = tn('#4f8a5c');
   for (let j = 0; j < count; j++) {
     const th = j * GOLD + F.rv[5], q = count === 1 ? 0 : Math.sqrt((j + .5) / count) * spread, rd = add(u.map(x => x * Math.cos(th)), v, Math.sin(th));
-    const p = add(add(C, rd, q * size * 2.4), n, -q * q * size), d = norm(add(n, rd, q * 1.3));
+    const p = add(add(C, rd, q * size * 2.4), n, -q * q * size), d = norm(add(n, rd, q * .35));
     seg(add(C, n, -size * .8), p, S);
     fn(p, d, j, size * (.85 + .3 * F.rv[10 + j % 20]));
   }
@@ -339,7 +311,7 @@ const SPECS = {
       [{ type: 'trumpet', r: .24, len: .32, pal: F.pal[1], rim: mix(F.pal[1], '#e8590c', .4) }], F.r + j));
   } },
   'G': { name: 'Gül', R: 7.5, leaf: 'rose', pals: ['#e3e7ec', '#e03131', '#f783ac', '#ffc9a8', '#f3e7b0'], draw(F, C, n) {
-    roseHead(C, n, F.R * 1.2, F.o, F.pal, F.r, F.lens, F.tight);
+    roseHead(C, n, F.R * 1.2, F.o, F.pal, F.r);
   } },
   'Ğ': { name: 'Okaliptüs (yeşillik)', R: 6, leaf: 'none', stem: '#6b8f7d', pals: ['#8fb3a0'], draw(F, C, n) { okaliptus(C, n, 20 * F.R / 6, F.r, F.R / 6); } },
   'H': { name: 'Hanımeli', R: 6, pals: ['#f0e2a2', '#f5bcd2'], draw(F, C, n) {
@@ -411,7 +383,7 @@ const SPECS = {
       [{ type: 'disc', r: .12, pal: '#e67700' }], F.r + j));
   } },
   'P': { name: 'Papatya', R: 7, pals: ['#e6e9ee', '#f3dde6'], draw(F, C, n) {
-    cluster(F, C, n, F.rv[11] < .6 ? 1 : 2, .55, F.R * .75, (p, d, j, r) => bloom(p, d, r, [{ k: 22, shape: 'strap', w: .6, cup: .08, flare: .1, lens: F.lens22, pal: F.pal }],
+    cluster(F, C, n, 1, .55, F.R, (p, d, j, r) => bloom(p, d, r, [{ k: 12, shape: 'strap', w: .75, cup: .08, flare: .1, lens: F.lens22, pal: F.pal }],
       [{ type: 'disc', r: .3, h: .2, pal: '#fcc419', pal2: '#e67700' }], F.r + j));
   } },
   'R': { name: 'Ranunkulus', R: 7, pals: ['#ffa8a8', '#ff8787', '#f783ac', '#f2e6b3', '#ffc078', '#e599f7'], draw(F, C, n) {
@@ -465,7 +437,6 @@ const SPECS = {
       [{ type: 'stamens', count: 6, len: 1.05, up: 1, spread: .55, pal: '#c5e3a5', anther: '#8a3b12' }, { type: 'stamens', count: 1, len: 1.15, up: 1, spread: 0, pal: '#d8f5a2', anther: '#c5e3a5' }], F.r);
   } },
 };
-const ALPHA = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ';
 // isim buketine eklenen yeşillikler
 const FILLERS = [
   { draw: (F, C, n) => okaliptus(C, n, 18, F.r) },
@@ -476,20 +447,18 @@ const FILLERS = [
 // ---------- buket düzeni ve uçuş ----------
 const B = [0, -22, 0]; // bağlama noktası
 function slotFor(i, N, filler) {
-  const am = Math.min(.8, .14 + .14 * Math.sqrt(N));
-  let th, al, L;
-  if (filler) { th = i * 2.4 + .9; al = Math.min(am + .1, .7); L = 34; }
-  else { const s = N === 1 ? 0 : Math.sqrt((i + .5) / N); th = i * GOLD + .7; al = .03 + am * s; L = 40 + 8 * (1 - s) + (i * 37 % 5) - 2; }
-  const dir = [Math.sin(al) * Math.cos(th), Math.cos(al), Math.sin(al) * Math.sin(th)];
-  // yüz dikeyden 45-65° dışa yatık: tam yukarı bakan çiçek yandan ince görünür; buket döndükçe yüzler sırayla kameraya gelir
-  const be = .8 + al * .5, ph = al > .1 ? th : i * 2.1 + 1;
-  return { C: add(B, dir, L), n: [Math.sin(be) * Math.cos(ph), Math.cos(be), Math.sin(be) * Math.sin(ph)], dir, big: N <= 2 ? 2.1 : N <= 5 ? 1.85 : N <= 9 ? 1.6 : N <= 14 ? 1.45 : 1.3 };
+  const cols = Math.ceil(Math.sqrt(N)), rows = Math.ceil(N / cols), row = Math.floor(i / cols);
+  const inRow = Math.min(cols, N - row * cols);
+  // Katlı bir yelpaze: başlar ayrılır, alt sıranın sapları üst sıranın arkasında kalır.
+  const C = filler ? [(i % 2 ? -1 : 1) * (cols * 12 + 4), -2 + i * 5, -9]
+    : [(i % cols - (inRow - 1) / 2) * 27, 30 + (rows - 1) * 9 - row * 23, row * 5];
+  const dir = norm(C.map((x, j) => x - B[j]));
+  return { C, n: norm(filler ? [C[0] * .02, 1, .1] : [C[0] * .003, .3, 1]), dir, big: N <= 2 ? 1.65 : 1.3 };
 }
 function makeFlower(key, sp) {
   const r = mkRnd(hashStr(key)), rv = Array.from({ length: 48 }, r);
-  const k = 5 + Math.floor(rv[8] * 3);
   return { key, sp, rv, pal: sp.pals[Math.floor(rv[0] * sp.pals.length)], R0: sp.R * (.88 + rv[1] * .24), rot: rv[2] * 2 * PI, o: .35 + rv[3] * .65,
-    lens: rv.slice(20, 20 + k).map(x => .82 + x * .3), tight: 2 + rv[9] * 1.2, lens22: Array.from({ length: 22 }, (_, j) => .86 + rv[(j + 7) % 48] * .18),
+    lens22: Array.from({ length: 22 }, (_, j) => .86 + rv[(j + 7) % 48] * .18),
     e: 0, s0: add(B, [(rv[4] - .5) * 2, (rv[6] - .5) * 2, (rv[7] - .5) * 2]) };
 }
 let flowers = [], letters = [];
@@ -497,7 +466,7 @@ function setName(str) {
   letters = [...str.toLocaleUpperCase('tr')].filter(c => ALPHA.includes(c));
   const cut = letters.length > 20; letters = letters.slice(0, 20);
   const occ = {}, keys = letters.map(c => c + (occ[c] = (occ[c] || 0) + 1));
-  const nf = letters.length ? 3 + Math.floor(letters.length / 5) : 0, fkeys = Array.from({ length: nf }, (_, i) => '_' + i);
+  const nf = letters.length ? 2 : 0, fkeys = Array.from({ length: nf }, (_, i) => '_' + i);
   for (const F of flowers) F.leaving = !keys.includes(F.key) && !fkeys.includes(F.key);
   let delay = 0;
   const place = (key, sp, slot) => {
@@ -514,7 +483,7 @@ const ease = e => e < .5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2;
 function stemLeaves(F, s0, ctrl, end) {
   const type = F.sp.leaf ?? 'oval';
   if (type === 'none') return;
-  (type === 'strap' || type === 'sword' || type === 'grass' || type === 'broad' ? [.1, .2] : [.35, .6]).forEach((s, j) => {
+  (type === 'strap' || type === 'sword' || type === 'grass' || type === 'broad' ? [.1, .2] : [.28]).forEach((s, j) => {
     const p = quad(s0, ctrl, end, s), tg = norm(quadD(s0, ctrl, end, s));
     const out = norm([p[0] + (F.rv[30 + j] - .5) * 8 || .3, 0, p[2] + (F.rv[32 + j] - .5) * 8 || .3]);
     if (type === 'rose') roseLeaf(p, tg, out);
@@ -539,18 +508,18 @@ function drawNameBouquet(t, dt) {
     F.C = F.C ? lerp(F.C, sl.C, g) : sl.C.slice(); F.n = F.n ? norm(lerp(F.n, sl.n, g)) : sl.n; F.dir = F.dir ? lerp(F.dir, sl.dir, g) : sl.dir;
     const C = add(lerp(S, F.C, e), [0, Math.sin(PI * e) * 16, 0]), n = F.n;
     // iri çiçekler buketi kaplamasın diye boy üstten sınırlı
-    F.big = F.big ? F.big + (sl.big - F.big) * g : sl.big; F.R = Math.min(12.5, F.R0 * F.big) * (.25 + .75 * e); F.r = F.rot + (1 - e) * 8;
+    F.big = F.big ? F.big + (sl.big - F.big) * g : sl.big; F.R = Math.min(letters.length <= 2 ? 16 : 10.5, F.R0 * F.big) * (.25 + .75 * e); F.r = F.rot + (1 - e) * 8;
     const s0 = lerp(add(S, [0, -12, 0]), F.s0, e), end = add(C, n, -F.R * .3), ctrl = add(lerp(s0, end, .5), [F.dir[0] * 3, 0, F.dir[2] * 3]);
     const SC = tn(F.sp.stem || '#3f7d4e');
     curId = ++idSeq * 256;
     for (let s = 0; s <= 1; s += .01) lineSplat(quad(s0, ctrl, end, s), quadD(s0, ctrl, end, s), norm([F.dir[0] + .01, 0, F.dir[2]]), SC);
     if (e > .6) stemLeaves(F, s0, ctrl, end);
     if (e > .97 && !F.leaving) { // bağın altında: aynı yönde aşağı uzar, kesik uçla biter
-      const dn = norm(quadD(s0, ctrl, end, 0)), cut = add(s0, dn, -(s0[1] + 50) / Math.max(dn[1], .4));
+      const cut = add(s0, norm([F.dir[0] * .18, 1, F.dir[2] * .18]), -25);
       seg(s0, cut, SC);
       splat(cut[0], cut[1], cut[2], 0, -1, 0, tn('#a3c49a'), null, 'o', .3);
     }
-    amb = .27;
+    amb = .42;
     F.sp.draw(F, C, n, t);
     amb = .15;
   }
@@ -563,8 +532,8 @@ const PURPLES = [
   [['#241d4f', '#43399a', '#7d74d6'], ['#33307a', '#6a63cf', '#a9a4f5'], ['#5b57c9', '#9b96ff', '#e2e0ff']],
   [['#331b4a', '#5e2f86', '#9b6fc9'], ['#4a2470', '#8a4fc2', '#c9a0ef'], ['#7f45c2', '#b98af5', '#f0e2ff']],
 ];
-const stems = Array.from({ length: 40 }, (_, i) => {
-  const s = Math.sqrt((i + .5) / 40), th = i * GOLD, al = .04 + .58 * s;
+const stems = Array.from({ length: 13 }, (_, i) => {
+  const s = Math.sqrt((i + .5) / 13), th = i * GOLD, al = .04 + .72 * s;
   const dir = [Math.sin(al) * Math.cos(th), Math.cos(al), Math.sin(al) * Math.sin(th)], L = (70 + rnd() * 14 - s * 16) * .74;
   const out = [Math.cos(th), 0, Math.sin(th)], top = add(B, dir, L), whorls = []; // uçta sık, aşağıda aralıklı halkalar
   for (let l = 0; l < 13; l += 1.05 + rnd() * .2) whorls.push(l);
@@ -572,8 +541,8 @@ const stems = Array.from({ length: 40 }, (_, i) => {
   return { s0: add(B, [(rnd() - .5) * 2, (rnd() - .5) * 2, (rnd() - .5) * 2]), ctrl: add(add(B, dir, L * .5), out, s * 4), top, L, dir,
     whorls, pal: PURPLES[Math.floor(rnd() * 3)], ph: rnd() * 6, open: .25 + rnd() * .3, leaves: i % 3 === 0 ? [.18 + rnd() * .1, .3 + rnd() * .1] : [] };
 });
-const tails = Array.from({ length: 8 }, (_, i) => {
-  const th = i * 2 * PI / 8 + .4, al = .2 + rnd() * .25, dir = [Math.sin(al) * Math.cos(th), Math.cos(al), Math.sin(al) * Math.sin(th)], L = (58 + rnd() * 10) * .74;
+const tails = Array.from({ length: 4 }, (_, i) => {
+  const th = i * 2 * PI / 4 + .4, al = .2 + rnd() * .25, dir = [Math.sin(al) * Math.cos(th), Math.cos(al), Math.sin(al) * Math.sin(th)], L = (58 + rnd() * 10) * .74;
   return { s0: B, ctrl: add(B, dir, L * .5), top: add(B, dir, L), ph: rnd() * 6 };
 });
 // rüzgârla eğilen sap eğrisi: uca doğru salınım artar
@@ -586,7 +555,7 @@ function spike(S, t) { // her halkada küçük tomurcuklar; bazıları açmış
   const [bud, calyx, flower] = S.pal;
   S.whorls.forEach((l, wi) => {
     const s = 1 - l / S.L, P = curve(S, s, t), Tg = norm(curveD(S, s)), e1 = norm(cross(Tg, [0, 0, 1])), e2 = cross(Tg, e1);
-    const rw = Math.min(1, .45 + l / 5) * (l > 13 ? 1.25 : 1.4), n = l < 1 ? 5 : l > 13 ? 12 : 9, ph = wi * GOLD;
+    const rw = Math.min(1, .45 + l / 5) * (l > 13 ? 1.25 : 1.4), n = l < 1 ? 3 : 5, ph = wi * GOLD;
     for (let j = 0; j < n; j++) {
       const a = ph + j * 2 * PI / n, c = Math.cos(a), sn = Math.sin(a), d = [e1[0] * c + e2[0] * sn, e1[1] * c + e2[1] * sn, e1[2] * c + e2[2] * sn], up = Math.sin(a * 3 + wi) * .25;
       splat(P[0] + d[0] * rw * .55, P[1] + d[1] * rw * .55 + up, P[2] + d[2] * rw * .55, d[0], d[1] + .3, d[2], bud, bud);
@@ -658,7 +627,8 @@ function frame(t) {
   const dt = Math.max(0, Math.min(.1, t - lastT)); lastT = t;
   ch = new Array(W * H).fill(' '); col = new Array(W * H).fill(''); zb = new Float32Array(W * H).fill(-Infinity);
   idb = new Int32Array(W * H); dkb = new Array(W * H); idSeq = 0; curId = 0;
-  const T = t * .33, tilt = (letters.length ? .34 : .24) + .1 * Math.sin(t * .37);
+  // İsim buketi hafifçe salınır; tam tur dönüş çiçekleri okunaksız kenarlara indiriyordu.
+  const T = letters.length || flowers.length ? .16 * Math.sin(t * .35) : t * .22, tilt = .12 + .04 * Math.sin(t * .37);
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
   amb = .15;
@@ -697,6 +667,7 @@ function frame(t) {
 const input = document.getElementById('name'), copy = document.getElementById('copy'), note = document.getElementById('note');
 function apply(v, fromHash) {
   const cut = setName(v);
+  layout();
   if (!fromHash) history.replaceState(null, '', v.trim() ? '#' + encodeURIComponent(v) : location.pathname + location.search);
   copy.hidden = !letters.length;
   note.textContent = cut ? 'ilk 20 harf kullanıldı' : '';
