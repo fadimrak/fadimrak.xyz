@@ -16,10 +16,7 @@
   input:focus { border-color: #b197fc; background: #ffffff18; }
   button { all: unset; cursor: pointer; padding: .6rem 1rem; border-radius: 999px; background: #ffffff14; border: 1px solid #ffffff26; color: #d0cce8; font: 600 .85rem system-ui, sans-serif; }
   button:hover { background: #ffffff22; }
-  button:focus-visible, li:focus-visible { outline: 2px solid #b197fc; outline-offset: 2px; }
-  #list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; max-width: min(92vw, 760px); min-height: 1.4rem; font: 500 .8rem system-ui, sans-serif; color: #b8b4d6; }
-  #list li { padding: .2rem .6rem; border-radius: 999px; background: #ffffff0d; cursor: default; }
-  #list li:hover, #list li.on { background: #b197fc33; color: #fff; }
+  button:focus-visible { outline: 2px solid #b197fc; outline-offset: 2px; }
   #note { font-size: .75rem; min-height: 1em; margin: -.3rem 0 0; }
   a { color: inherit; text-decoration: none; opacity: .7; }
   a:hover { opacity: 1; }
@@ -32,7 +29,6 @@
   <input id="name" maxlength="40" placeholder="bir isim yaz" autocomplete="off" spellcheck="false" aria-label="İsim ya da kelime; her harf bir çiçek olur">
   <button id="copy" type="button" hidden>bağlantıyı kopyala</button>
 </form>
-<ul id="list" aria-label="Harfler ve çiçekleri"></ul>
 <p id="note" aria-live="polite"></p>
 <a href="/">← fadimrak</a>
 <script>
@@ -467,7 +463,7 @@ function makeFlower(key, sp) {
     lens: rv.slice(20, 20 + k).map(x => .82 + x * .3), tight: 2 + rv[9] * 1.2, lens22: Array.from({ length: 22 }, (_, j) => .86 + rv[(j + 7) % 48] * .18),
     e: 0, s0: add(B, [(rv[4] - .5) * 2, (rv[6] - .5) * 2, (rv[7] - .5) * 2]) };
 }
-let flowers = [], letters = [], hl = null;
+let flowers = [], letters = [];
 function setName(str) {
   letters = [...str.toLocaleUpperCase('tr')].filter(c => ALPHA.includes(c));
   const cut = letters.length > 20; letters = letters.slice(0, 20);
@@ -523,7 +519,7 @@ function drawNameBouquet(t, dt) {
       seg(s0, cut, SC);
       splat(cut[0], cut[1], cut[2], 0, -1, 0, tn('#a3c49a'), null, 'o', .3);
     }
-    amb = hl === F.key ? .5 : .2;
+    amb = .2;
     F.sp.draw(F, C, n, t);
     amb = .15;
   }
@@ -657,18 +653,11 @@ function frame(t) {
   art.innerHTML = html;
 }
 
-// ---------- arayüz: isim kutusu, bağlantı, harf listesi ----------
-const input = document.getElementById('name'), list = document.getElementById('list'), copy = document.getElementById('copy'), note = document.getElementById('note');
+// ---------- arayüz: isim kutusu ve bağlantı ----------
+const input = document.getElementById('name'), copy = document.getElementById('copy'), note = document.getElementById('note');
 function apply(v, fromHash) {
   const cut = setName(v);
   if (!fromHash) history.replaceState(null, '', v.trim() ? '#' + encodeURIComponent(v) : location.pathname + location.search);
-  const occ = {};
-  list.innerHTML = '';
-  letters.forEach(c => {
-    const li = document.createElement('li');
-    li.dataset.key = c + (occ[c] = (occ[c] || 0) + 1); li.tabIndex = 0; li.textContent = `${c} · ${SPECS[c].name}`;
-    list.append(li);
-  });
   copy.hidden = !letters.length;
   note.textContent = cut ? 'ilk 20 harf kullanıldı' : '';
 }
@@ -676,9 +665,6 @@ input.addEventListener('input', () => apply(input.value));
 const fromHash = () => { const v = decodeURIComponent(location.hash.slice(1)); if (v !== input.value) { input.value = v; apply(v, true); } };
 addEventListener('hashchange', fromHash);
 fromHash();
-const light = e => { const li = e.target.closest('li'); hl = li ? li.dataset.key : null; for (const x of list.children) x.classList.toggle('on', x === li); };
-list.addEventListener('mouseover', light); list.addEventListener('focusin', light);
-list.addEventListener('mouseleave', () => light({ target: list })); list.addEventListener('focusout', () => light({ target: list }));
 copy.onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); }
   catch { const ta = Object.assign(document.createElement('textarea'), { value: location.href }); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
