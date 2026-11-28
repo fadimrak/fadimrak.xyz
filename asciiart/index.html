@@ -627,8 +627,8 @@ function frame(t) {
   const dt = Math.max(0, Math.min(.1, t - lastT)); lastT = t;
   ch = new Array(W * H).fill(' '); col = new Array(W * H).fill(''); zb = new Float32Array(W * H).fill(-Infinity);
   idb = new Int32Array(W * H); dkb = new Array(W * H); idSeq = 0; curId = 0;
-  // İsim buketi hafifçe salınır; tam tur dönüş çiçekleri okunaksız kenarlara indiriyordu.
-  const T = letters.length || flowers.length ? .16 * Math.sin(t * .35) : t * .22, tilt = .12 + .04 * Math.sin(t * .37);
+  // buket kendi ekseninde tam tur döner, kamera hafifçe yukarı aşağı salınır
+  const T = t * .33, tilt = (letters.length ? .34 : .24) + .1 * Math.sin(t * .37);
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
   amb = .15;

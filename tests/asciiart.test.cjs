@@ -50,10 +50,10 @@ assert.equal(run(`setName('a'.repeat(30))`), true);
 // Repeated letters keep separate flowers and reflow without losing their identities.
 run(`flowers = []; setName('AAA');`);
 assert.equal(run('new Set(flowers.map(F => F.key)).size'), 5);
-for (const t of [0, 4, 9, 16, 24]) {
-  run(`flowers.forEach(F => F.e = 1); frame(${t});`);
-  assert.ok(run('flowers.filter(F => !F.key.startsWith("_")).every(F => F.n[2] * cT - F.n[0] * sT > .8)'), 'flower faces remain visible');
-}
+// The bouquet turns a full circle on its axis: the camera angle keeps advancing.
+const angles = [0, 4, 9, 16, 24].map(t => { run(`flowers.forEach(F => F.e = 1); frame(${t});`); return run('Math.atan2(sT, cT)'); });
+assert.ok(new Set(angles.map(a => a.toFixed(2))).size === angles.length, 'bouquet spins');
+assert.ok(angles.some(a => Math.abs(a) > 1.5), 'spin goes past a quarter turn');
 run(`setName(''); for(let t = 24.1; t <= 27; t += .1) frame(t);`);
 assert.equal(run('flowers.length'), 0);
 console.log('Passed: 4 viewports, all 29 flowers, Turkish input, shared links, limits, and animation transitions.');
