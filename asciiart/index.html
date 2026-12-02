@@ -34,7 +34,6 @@
 <a href="/">← fadimrak</a>
 <script>
 // Gerçek 3B: her parça noktalara bölünür, döndürülür, z-tamponuyla çizilir, ışığa göre karakter seçilir.
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = 150, H = 106, CX = 75, CY = 54, VS = .6, K = 1.25, PI = Math.PI; // VS: dünya birimi -> satır (karakter 0.6 en / 1 boy), K: büyütme
 const ST = 1 / K; // örnekleme aralığı büyütmeyle sıklaşır, delik kalmasın
 const RAMP = '.,-~:;=!*#$@';
@@ -646,13 +645,11 @@ function butterfly(t) { // buketin çevresinde dolanır, kanatlarını çırpar
 
 const stars = Array.from({ length: 55 }, () => [Math.floor(rnd() * W), Math.floor(rnd() * H), rnd() * 6]);
 const fall = Array.from({ length: 12 }, () => [8 + rnd() * 134, rnd() * 96, .4 + rnd() * .6]);
-ch = new Array(W * H); col = new Array(W * H); zb = new Float32Array(W * H);
-idb = new Int32Array(W * H); dkb = new Array(W * H);
 let lastT = 0;
 function frame(t) {
   const dt = Math.max(0, Math.min(.1, t - lastT)); lastT = t;
-  ch.fill(' '); col.fill(''); zb.fill(-Infinity);
-  idb.fill(0); dkb.fill(''); idSeq = 0; curId = 0;
+  ch = new Array(W * H).fill(' '); col = new Array(W * H).fill(''); zb = new Float32Array(W * H).fill(-Infinity);
+  idb = new Int32Array(W * H); dkb = new Array(W * H); idSeq = 0; curId = 0;
   const T = t * .33, tilt = (letters.length ? .34 : .24) + .1 * Math.sin(t * .37);
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
@@ -694,14 +691,9 @@ function apply(v, fromHash) {
   if (!fromHash) history.replaceState(null, '', v.trim() ? '#' + encodeURIComponent(v) : location.pathname + location.search);
   copy.hidden = !letters.length;
   note.textContent = cut ? 'Only the first 20 letters were used' : '';
-  if (reducedMotion) renderStill();
 }
 input.addEventListener('input', () => apply(input.value));
-const fromHash = () => {
-  let v;
-  try { v = decodeURIComponent(location.hash.slice(1)); } catch { v = location.hash.slice(1); }
-  if (v !== input.value) { input.value = v; apply(v, true); }
-};
+const fromHash = () => { const v = decodeURIComponent(location.hash.slice(1)); if (v !== input.value) { input.value = v; apply(v, true); } };
 addEventListener('hashchange', fromHash);
 fromHash();
 copy.onclick = async () => {
@@ -710,36 +702,10 @@ copy.onclick = async () => {
   copy.textContent = 'copied'; setTimeout(() => copy.textContent = 'copy link', 1600);
 };
 
-// Leave time for input and browser work, even when a bouquet is expensive to draw.
-let animationTimer = null, animationFrame = null, pageActive = true;
-function stopAnimation() {
-  clearTimeout(animationTimer); cancelAnimationFrame(animationFrame);
-  animationTimer = animationFrame = null;
-}
-function renderStill() {
-  flowers = flowers.filter(F => !F.leaving);
-  flowers.forEach(F => F.e = 1); lavT = 5;
-  frame(0);
-}
-function startAnimation() {
-  if (!pageActive || document.hidden || animationTimer !== null || animationFrame !== null) return;
-  if (reducedMotion) { renderStill(); return; }
-  animationFrame = requestAnimationFrame(now => {
-    animationFrame = null;
-    if (!pageActive || document.hidden) return;
-    const started = performance.now();
-    frame(now / 1000);
-    const drawTime = performance.now() - started;
-    animationTimer = setTimeout(() => {
-      animationTimer = null;
-      startAnimation();
-    }, Math.max(66, drawTime * 3));
-  });
-}
-addEventListener('visibilitychange', () => document.hidden ? stopAnimation() : startAnimation());
-addEventListener('pagehide', () => { pageActive = false; stopAnimation(); });
-addEventListener('pageshow', () => { pageActive = true; startAnimation(); });
-startAnimation();
+// ponytail: "hareketi azalt" açık olsa da canlandırılıyor (sayfanın tek amacı bu); sadece yavaşlatılıyor
+const pace = matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1;
+let last = -1e9;
+(function loop(now) { if (now - last > 40) { frame(now / 1000 * pace); last = now; } requestAnimationFrame(loop); })(0);
 </script>
 </body>
 </html>
