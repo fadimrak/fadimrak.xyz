@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>çiçekler · fadimrak</title>
+<title>flowers · fadimrak</title>
 <meta name="theme-color" content="#0d0f17">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <style>
@@ -24,11 +24,11 @@
 </style>
 </head>
 <body>
-<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ASCII çiçek buketi: bir isim yaz, harfleri çiçek olsun</h1>
-<pre id="art" role="img" aria-label="Üç boyutlu dönen ASCII çiçek buketi"></pre>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ASCII flower bouquet: type a name and turn its letters into flowers</h1>
+<pre id="art" role="img" aria-label="Rotating 3D ASCII flower bouquet"></pre>
 <form onsubmit="return false">
-  <input id="name" maxlength="40" placeholder="bir isim yaz" autocomplete="off" spellcheck="false" aria-label="İsim ya da kelime; her harf bir çiçek olur">
-  <button id="copy" type="button" hidden>bağlantıyı kopyala</button>
+  <input id="name" maxlength="40" placeholder="type a name" autocomplete="off" spellcheck="false" aria-label="Name or word; each letter becomes a flower">
+  <button id="copy" type="button" hidden>copy link</button>
 </form>
 <p id="note" aria-live="polite"></p>
 <a href="/">← fadimrak</a>
@@ -690,7 +690,7 @@ function apply(v, fromHash) {
   const cut = setName(v);
   if (!fromHash) history.replaceState(null, '', v.trim() ? '#' + encodeURIComponent(v) : location.pathname + location.search);
   copy.hidden = !letters.length;
-  note.textContent = cut ? 'ilk 20 harf kullanıldı' : '';
+  note.textContent = cut ? 'Only the first 20 letters were used' : '';
 }
 input.addEventListener('input', () => apply(input.value));
 const fromHash = () => { const v = decodeURIComponent(location.hash.slice(1)); if (v !== input.value) { input.value = v; apply(v, true); } };
@@ -699,7 +699,7 @@ fromHash();
 copy.onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); }
   catch { const ta = Object.assign(document.createElement('textarea'), { value: location.href }); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
-  copy.textContent = 'kopyalandı'; setTimeout(() => copy.textContent = 'bağlantıyı kopyala', 1600);
+  copy.textContent = 'copied'; setTimeout(() => copy.textContent = 'copy link', 1600);
 };
 
 // ponytail: "hareketi azalt" açık olsa da canlandırılıyor (sayfanın tek amacı bu); sadece yavaşlatılıyor
