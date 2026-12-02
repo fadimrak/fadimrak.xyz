@@ -2,59 +2,89 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const elements = Object.fromEntries(['art', 'name', 'copy', 'note', 'traits', 'heading', 'flowers-mode', 'planets-mode'].map(id => [id, {
-  style: {}, value: '', textContent: '', attributes: {},
-  setAttribute(key, value) { this.attributes[key] = value; }, addEventListener() {}
-}]));
-const location = new URL('https://fadimrak.xyz/asciiart/');
-const context = vm.createContext({
-  document: { getElementById: id => elements[id] }, location, URL,
-  history: { replaceState(_, __, value) { location.href = new URL(value, location).href; } },
-  addEventListener() {}, matchMedia: () => ({ matches: false }), requestAnimationFrame() {}, setTimeout() {}, navigator: {}
-});
-const run = code => vm.runInContext(code, context);
-run(fs.readFileSync('asciiart/planets.js', 'utf8'));
-run(fs.readFileSync('asciiart/index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]);
-
-assert.equal(run('mode'), 'flowers');
-run("input.value = 'Alice'; setMode('planets'); frame(1);");
-assert.equal(location.search, '?mode=planets');
-assert.equal(location.hash, '#Alice');
-assert.equal(elements['planets-mode'].attributes['aria-pressed'], 'true');
-assert.ok(elements.art.innerHTML.includes('<span'));
-assert.ok(elements.traits.textContent.includes('A: Ocean world'));
-const snapshot = run('JSON.stringify(planet)');
-run("input.value = ''; fromURL();");
-assert.equal(run('JSON.stringify(planet)'), snapshot);
-run("setMode('flowers'); frame(2);");
-assert.equal(location.search, '');
-assert.equal(elements.name.value, 'Alice');
-assert.equal(elements.traits.hidden, true);
-assert.equal(elements.name.attributes['aria-label'], 'Name or word; each letter becomes a flower');
-
-// Every supported letter has its own trait and a distinct, repeatable rendering.
-const frames = new Set();
-for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞÜ') {
-  const result = run(`(() => {
-    const p = NamePlanet.create(${JSON.stringify(letter)}), ch = new Array(15900).fill(' '), col = new Array(15900).fill('');
-    NamePlanet.draw(p, ch, col, 150, 106, 1);
-    return { trait: p.traits[0], frame: JSON.stringify([ch, col]), colors: col.every(c => !c || /^#[0-9a-f]{6}$/.test(c)) };
-  })()`);
-  assert.ok(result.trait.startsWith(letter + ':'));
-  assert.ok(result.colors);
-  frames.add(result.frame);
+const source = fs.readFileSync('asciiart/index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+function setup(reduced = false) {
+  const elements = Object.fromEntries(['art', 'name', 'copy', 'note'].map(id => [id, {
+    style: {}, value: '', textContent: '', addEventListener() {}
+  }]));
+  const events = {}, rafs = new Map(), timers = new Map();
+  let id = 0, clock = 0;
+  const document = { hidden: false, getElementById: key => elements[key] };
+  const context = vm.createContext({
+    document, location: { hash: '', pathname: '/asciiart/', search: '' },
+    history: { replaceState() {} }, navigator: {},
+    addEventListener(name, fn) { events[name] = fn; },
+    matchMedia: () => ({ matches: reduced }),
+    performance: { now: () => clock },
+    requestAnimationFrame(fn) { rafs.set(++id, fn); return id; },
+    cancelAnimationFrame(key) { rafs.delete(key); },
+    setTimeout(fn, delay) { timers.set(++id, { fn, delay }); return id; },
+    clearTimeout(key) { timers.delete(key); }
+  });
+  const run = code => vm.runInContext(code, context);
+  run(source);
+  return { run, context, elements, document, events, rafs, timers, tickClock(ms) { clock += ms; } };
 }
-assert.equal(frames.size, 32);
-assert.equal(run("JSON.stringify(NamePlanet.create('alice')) === JSON.stringify(NamePlanet.create('ALICE'))"), true);
-assert.notEqual(run("NamePlanet.create('Alice').seed"), run("NamePlanet.create('Celia').seed"));
-assert.equal(run("NamePlanet.create('123😀').letters.length"), 0);
-assert.equal(run("NamePlanet.create('çığöşü').letters.length"), 6);
-assert.equal(run("NamePlanet.create('a'.repeat(21)).cut"), true);
-run("input.value = 'a'.repeat(21); setMode('planets');");
+const app = setup();
+const { run, elements } = app;
+for (const name of ['', 'fadimrak', 'çiğdem', 'a'.repeat(21), '123😀']) {
+  run('flowers = [];');
+  elements.name.value = name;
+  run('apply(' + JSON.stringify(name) + '); flowers.forEach(F => F.e = 1); lavT = 5; frame(5);');
+  assert.ok(elements.art.innerHTML.includes('<span'));
+  assert.ok(run('col.every(c => !c || /^#[0-9a-f]{6}$/i.test(c))'));
+  assert.equal(elements.copy.hidden, !run('letters.length'));
+}
+run("apply('a'.repeat(21));");
 assert.equal(elements.note.textContent, 'Only the first 20 letters were used');
-run("input.value = ''; apply(''); frame(3);");
-assert.equal(elements.copy.hidden, true);
-assert.ok(elements.traits.textContent.includes('Type a name'));
-location.href = 'https://fadimrak.xyz/asciiart/?mode=planets#%E0%A4%A';
-assert.doesNotThrow(() => run('fromURL(); frame(4);'));
-console.log('Passed: 32 letter traits, deterministic worlds, rendering, mode switching, shared URLs, limits, and malformed links.');
+assert.equal(run("setName('çiğdem'); letters.join('')"), 'ÇİĞDEM');
+run('globalThis.buffers = [ch, col, zb, idb, dkb]; frame(6);');
+assert.ok(run('[ch, col, zb, idb, dkb].every((buffer, i) => buffer === buffers[i])'));
+
+// A slow frame must leave a proportional idle period, with only one scheduled loop.
+let drawn = 0;
+app.context.fakeFrame = () => { drawn++; app.tickClock(100); };
+run('frame = fakeFrame;');
+assert.equal(app.rafs.size, 1);
+function paint() {
+  const [id, fn] = app.rafs.entries().next().value;
+  app.rafs.delete(id); fn(1000);
+}
+paint();
+assert.equal(drawn, 1);
+assert.equal(app.timers.size, 1);
+assert.equal([...app.timers.values()][0].delay, 300);
+app.document.hidden = true;
+app.events.visibilitychange();
+assert.equal(app.rafs.size + app.timers.size, 0);
+app.document.hidden = false;
+app.events.visibilitychange();
+app.events.pageshow();
+assert.equal(app.rafs.size, 1);
+app.events.pagehide();
+assert.equal(app.rafs.size + app.timers.size, 0);
+run('startAnimation();');
+assert.equal(app.rafs.size, 0);
+app.events.pageshow();
+assert.equal(app.rafs.size, 1);
+paint();
+app.events.pagehide();
+assert.equal(app.rafs.size + app.timers.size, 0);
+
+const still = setup(true);
+assert.equal(still.rafs.size + still.timers.size, 0);
+still.elements.name.value = 'Ada';
+still.run("apply('Ada');");
+assert.ok(still.elements.art.innerHTML.includes('<span'));
+assert.equal(still.run('flowers.every(F => F.e === 1)'), true);
+still.run("apply('');");
+assert.equal(still.run('flowers.length'), 0);
+assert.equal(still.rafs.size + still.timers.size, 0);
+for (let i = 0; i < 20; i++) {
+  const page = setup();
+  page.events.pagehide();
+  assert.equal(page.rafs.size + page.timers.size, 0);
+}
+assert.ok(!fs.readFileSync('asciiart/index.html', 'utf8').includes('planets'));
+assert.ok(!fs.existsSync('asciiart/planets.js'));
+console.log('Passed: flowers, Turkish names, shared input, reusable buffers, adaptive frame pacing, hide/show cleanup, single loop, and reduced motion.');

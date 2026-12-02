@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASCII art · fadimrak</title>
+<title>flowers · fadimrak</title>
 <meta name="theme-color" content="#0d0f17">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <style>
@@ -18,33 +18,23 @@
   button:hover { background: #ffffff22; }
   [hidden] { display: none !important; } /* all: unset gizlemeyi ezmesin */
   button:focus-visible { outline: 2px solid #b197fc; outline-offset: 2px; }
-  .modes { position: fixed; top: max(1rem, env(safe-area-inset-top)); right: 1rem; display: flex; gap: .4rem; z-index: 1; padding: .3rem; border-radius: 999px; background: #0d0f17dd; }
-  .modes button[aria-pressed="true"] { color: #fff; border-color: #b197fc; background: #b197fc30; }
-  #traits { max-width: min(85vw, 560px); max-height: 4.5rem; overflow: auto; text-align: center; font-size: .75rem; line-height: 1.5; color: #b6b0d1; }
-  @media (max-height: 600px) { pre { font-size: min(.54vh, .85vw); } #traits { max-height: 2rem; } }
   #note { font-size: .75rem; min-height: 1em; margin: -.3rem 0 0; }
   a { color: inherit; text-decoration: none; opacity: .7; }
   a:hover { opacity: 1; }
 </style>
 </head>
 <body>
-<nav class="modes" aria-label="Art mode">
-  <button id="flowers-mode" type="button" aria-pressed="true">Flowers</button>
-  <button id="planets-mode" type="button" aria-pressed="false">Planets</button>
-</nav>
-<h1 id="heading" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ASCII flower bouquet: type a name and turn its letters into flowers</h1>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ASCII flower bouquet: type a name and turn its letters into flowers</h1>
 <pre id="art" role="img" aria-label="Rotating 3D ASCII flower bouquet"></pre>
 <form onsubmit="return false">
   <input id="name" maxlength="40" placeholder="type a name" autocomplete="off" spellcheck="false" aria-label="Name or word; each letter becomes a flower">
   <button id="copy" type="button" hidden>copy link</button>
 </form>
 <p id="note" aria-live="polite"></p>
-<div id="traits" hidden></div>
 <a href="/">← fadimrak</a>
-<script src="planets.js"></script>
 <script>
-let mode = 'flowers', planet = NamePlanet.create('');
 // Gerçek 3B: her parça noktalara bölünür, döndürülür, z-tamponuyla çizilir, ışığa göre karakter seçilir.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = 150, H = 106, CX = 75, CY = 54, VS = .6, K = 1.25, PI = Math.PI; // VS: dünya birimi -> satır (karakter 0.6 en / 1 boy), K: büyütme
 const ST = 1 / K; // örnekleme aralığı büyütmeyle sıklaşır, delik kalmasın
 const RAMP = '.,-~:;=!*#$@';
@@ -656,17 +646,16 @@ function butterfly(t) { // buketin çevresinde dolanır, kanatlarını çırpar
 
 const stars = Array.from({ length: 55 }, () => [Math.floor(rnd() * W), Math.floor(rnd() * H), rnd() * 6]);
 const fall = Array.from({ length: 12 }, () => [8 + rnd() * 134, rnd() * 96, .4 + rnd() * .6]);
+ch = new Array(W * H); col = new Array(W * H); zb = new Float32Array(W * H);
+idb = new Int32Array(W * H); dkb = new Array(W * H);
 let lastT = 0;
 function frame(t) {
   const dt = Math.max(0, Math.min(.1, t - lastT)); lastT = t;
-  ch = new Array(W * H).fill(' '); col = new Array(W * H).fill(''); zb = new Float32Array(W * H).fill(-Infinity);
-  idb = new Int32Array(W * H); dkb = new Array(W * H); idSeq = 0; curId = 0;
+  ch.fill(' '); col.fill(''); zb.fill(-Infinity);
+  idb.fill(0); dkb.fill(''); idSeq = 0; curId = 0;
   const T = t * .33, tilt = (letters.length ? .34 : .24) + .1 * Math.sin(t * .37);
   cT = Math.cos(T); sT = Math.sin(T); cA = Math.cos(tilt); sA = Math.sin(tilt);
 
-  if (mode === 'planets') {
-    NamePlanet.draw(planet, ch, col, W, H, reducedMotion ? 0 : t);
-  } else {
   amb = .15;
   if (letters.length || flowers.length) { lavT = 0; drawNameBouquet(t, dt); } else { lavT += dt; drawLavender(t); }
   amb = .3; curId = ++idSeq * 256; tie(t); curId = ++idSeq * 256; butterfly(t); curId = 0; amb = .15;
@@ -685,7 +674,6 @@ function frame(t) {
     if (x >= 0 && x < W && y < H && zb[j] === -Infinity) { ch[j] = '.o*o'[Math.floor(t * 3 + i) & 3]; col[j] = i & 1 ? '#a78bfa' : '#c9b6ff'; }
   });
 
-  }
   let html = '';
   for (let y = 0; y < H; y++) {
     let run = '', cur = null;
@@ -701,55 +689,57 @@ function frame(t) {
 
 // ---------- arayüz: isim kutusu ve bağlantı ----------
 const input = document.getElementById('name'), copy = document.getElementById('copy'), note = document.getElementById('note');
-const flowerButton = document.getElementById('flowers-mode'), planetButton = document.getElementById('planets-mode');
-const traits = document.getElementById('traits');
 function apply(v, fromHash) {
   const cut = setName(v);
-  planet = NamePlanet.create(v);
-  if (!fromHash) {
-    const url = new URL(location.href);
-    if (mode === 'planets') url.searchParams.set('mode', 'planets'); else url.searchParams.delete('mode');
-    url.hash = v.trim() ? encodeURIComponent(v) : '';
-    history.replaceState(null, '', url.pathname + url.search + url.hash);
-  }
-  copy.hidden = mode === 'planets' ? !planet.letters.length : !letters.length;
-  note.textContent = (mode === 'planets' ? planet.cut : cut) ? 'Only the first 20 letters were used' : '';
-  traits.hidden = mode !== 'planets';
-  traits.textContent = planet.letters.length ? planet.traits.join(' · ') : 'Type a name to discover your planet. Each letter adds a feature.';
+  if (!fromHash) history.replaceState(null, '', v.trim() ? '#' + encodeURIComponent(v) : location.pathname + location.search);
+  copy.hidden = !letters.length;
+  note.textContent = cut ? 'Only the first 20 letters were used' : '';
+  if (reducedMotion) renderStill();
 }
-function setMode(next, fromURL = false) {
-  mode = next;
-  flowerButton.setAttribute('aria-pressed', String(mode === 'flowers'));
-  planetButton.setAttribute('aria-pressed', String(mode === 'planets'));
-  document.getElementById('heading').textContent = mode === 'planets'
-    ? 'ASCII name planet: each letter shapes your world'
-    : 'ASCII flower bouquet: type a name and turn its letters into flowers';
-  art.setAttribute('aria-label', mode === 'planets' ? 'Rotating ASCII name planet with rings and moons' : 'Rotating 3D ASCII flower bouquet');
-  input.setAttribute('aria-label', mode === 'planets' ? 'Name or word; each letter adds a planet feature' : 'Name or word; each letter becomes a flower');
-  apply(input.value, fromURL);
-}
-flowerButton.onclick = () => setMode('flowers');
-planetButton.onclick = () => setMode('planets');
 input.addEventListener('input', () => apply(input.value));
-function fromURL() {
-  try { input.value = decodeURIComponent(location.hash.slice(1)); }
-  catch { input.value = location.hash.slice(1); }
-  setMode(new URL(location.href).searchParams.get('mode') === 'planets' ? 'planets' : 'flowers', true);
-}
-addEventListener('hashchange', fromURL);
-addEventListener('popstate', fromURL);
-fromURL();
+const fromHash = () => {
+  let v;
+  try { v = decodeURIComponent(location.hash.slice(1)); } catch { v = location.hash.slice(1); }
+  if (v !== input.value) { input.value = v; apply(v, true); }
+};
+addEventListener('hashchange', fromHash);
+fromHash();
 copy.onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); }
   catch { const ta = Object.assign(document.createElement('textarea'), { value: location.href }); document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   copy.textContent = 'copied'; setTimeout(() => copy.textContent = 'copy link', 1600);
 };
 
-// ponytail: "hareketi azalt" açık olsa da canlandırılıyor (sayfanın tek amacı bu); sadece yavaşlatılıyor
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pace = reducedMotion ? .5 : 1;
-let last = -1e9;
-(function loop(now) { if (now - last > 40) { frame(now / 1000 * pace); last = now; } requestAnimationFrame(loop); })(0);
+// Leave time for input and browser work, even when a bouquet is expensive to draw.
+let animationTimer = null, animationFrame = null, pageActive = true;
+function stopAnimation() {
+  clearTimeout(animationTimer); cancelAnimationFrame(animationFrame);
+  animationTimer = animationFrame = null;
+}
+function renderStill() {
+  flowers = flowers.filter(F => !F.leaving);
+  flowers.forEach(F => F.e = 1); lavT = 5;
+  frame(0);
+}
+function startAnimation() {
+  if (!pageActive || document.hidden || animationTimer !== null || animationFrame !== null) return;
+  if (reducedMotion) { renderStill(); return; }
+  animationFrame = requestAnimationFrame(now => {
+    animationFrame = null;
+    if (!pageActive || document.hidden) return;
+    const started = performance.now();
+    frame(now / 1000);
+    const drawTime = performance.now() - started;
+    animationTimer = setTimeout(() => {
+      animationTimer = null;
+      startAnimation();
+    }, Math.max(66, drawTime * 3));
+  });
+}
+addEventListener('visibilitychange', () => document.hidden ? stopAnimation() : startAnimation());
+addEventListener('pagehide', () => { pageActive = false; stopAnimation(); });
+addEventListener('pageshow', () => { pageActive = true; startAnimation(); });
+startAnimation();
 </script>
 </body>
 </html>
