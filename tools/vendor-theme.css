@@ -81,7 +81,3 @@ html[data-tool="loopy"] #sidebar .mini_button:hover { background: #18476f; }
   html[data-tool="loopy"] .toolbar_button { width: 32px; height: 32px; margin: 2px 0; }
   html[data-tool="loopy"] #modal { box-sizing: border-box; width: min(94%, 700px); max-height: 94%; margin: 0; top: 3%; left: 3%; overflow: auto; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
-}

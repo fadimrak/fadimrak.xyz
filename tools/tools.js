@@ -38,7 +38,7 @@ const main = document.querySelector('#main');
 const id = new URLSearchParams(location.search).get('tool');
 const tool = Object.values(groups).flat().find(item => item.id === id);
 
-setupTopography('topo', document.querySelector('.motion-control'));
+setupTopography('topo');
 
 if (tool) {
   document.title = `${tool.name} · fadimrak`;

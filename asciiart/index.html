@@ -703,9 +703,8 @@ copy.onclick = async () => {
 };
 
 // ponytail: "hareketi azalt" açık olsa da canlandırılıyor (sayfanın tek amacı bu); sadece yavaşlatılıyor
-const pace = matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1;
 let last = -1e9;
-(function loop(now) { if (now - last > 40) { frame(now / 1000 * pace); last = now; } requestAnimationFrame(loop); })(0);
+(function loop(now) { if (now - last > 40) { frame(now / 1000); last = now; } requestAnimationFrame(loop); })(0);
 </script>
 </body>
 </html>

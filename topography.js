@@ -12,16 +12,13 @@ class TopographyEngine {
       line: '#ffffff',
       bands: 14,           // birim yükseklik başına çizgi sayısı
       scale: 1.1,
-      speed: 0.04,         // arazinin yavaşça değişme hızı
-      playing: true
+      speed: 0.04          // arazinin yavaşça değişme hızı
     }, options);
 
-    this.playedFor = 0;
-    this.startedAt = null;
     const gl = this.gl = this.canvas.getContext('webgl', { alpha: false, antialias: true });
     if (!gl || !gl.getExtension('OES_standard_derivatives')) return;
+    this.startTime = performance.now();
     this.init();
-    this.setPlaying(this.options.playing && this.options.speed !== 0);
   }
 
   hexToRgb(hex) {
@@ -142,12 +139,9 @@ class TopographyEngine {
     this.uTime = this.u('u_time'); this.uRes = this.u('u_resolution');
 
     this.ready = true;
-    addEventListener('resize', () => {
-      this.resize();
-      this.draw();
-    }, { passive: true });
+    addEventListener('resize', () => this.resize(), { passive: true });
     this.resize();
-    this.draw();
+    this.animate();
   }
 
   resize() {
@@ -157,60 +151,17 @@ class TopographyEngine {
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  draw(now = performance.now()) {
+  animate = (now = performance.now()) => {
     const gl = this.gl;
-    const elapsed = this.playedFor + (this.startedAt === null ? 0 : now - this.startedAt);
+    const elapsed = now - this.startTime;
     gl.uniform1f(this.uTime, elapsed * 0.001 * this.options.speed);
     gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-  }
-
-  animate = now => {
-    this.draw(now);
-    this.frame = requestAnimationFrame(this.animate);
+    requestAnimationFrame(this.animate);
   };
-
-  setPlaying(playing) {
-    if (!this.ready || playing === (this.startedAt !== null)) return;
-    const now = performance.now();
-    if (playing) {
-      this.startedAt = now;
-      this.frame = requestAnimationFrame(this.animate);
-    } else {
-      this.playedFor += now - this.startedAt;
-      this.startedAt = null;
-      cancelAnimationFrame(this.frame);
-      this.draw(now);
-    }
-  }
 }
 
-function setupTopography(canvasId, control) {
-  const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  const key = 'fadimrak-background-motion';
-  let choice;
-  try { choice = localStorage.getItem(key); } catch { /* The control also works without storage. */ }
-
-  const engine = new TopographyEngine(canvasId, { playing: false });
-  const root = document.documentElement;
-  root.classList.toggle('topography-fallback', !engine.ready);
-
-  function apply() {
-    const playing = choice === 'on' || (choice !== 'off' && !preference.matches);
-    root.dataset.backgroundMotion = playing ? 'on' : 'off';
-    engine.setPlaying(playing);
-    const label = playing ? 'Pause background animation' : 'Play background animation';
-    control.setAttribute('aria-label', label);
-    control.title = label;
-    control.firstElementChild.textContent = playing ? 'Ⅱ' : '▶';
-  }
-
-  control.addEventListener('click', () => {
-    choice = root.dataset.backgroundMotion === 'on' ? 'off' : 'on';
-    try { localStorage.setItem(key, choice); } catch { /* Keep the choice for this page. */ }
-    apply();
-  });
-  preference.addEventListener('change', apply);
-  apply();
-  control.hidden = false;
+function setupTopography(canvasId) {
+  const engine = new TopographyEngine(canvasId);
+  document.documentElement.classList.toggle('topography-fallback', !engine.ready);
 }
