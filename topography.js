@@ -16,7 +16,7 @@ class TopographyEngine {
     }, options);
 
     const gl = this.gl = this.canvas.getContext('webgl', { alpha: false, antialias: true });
-    if (!gl || !gl.getExtension('OES_standard_derivatives')) return;
+    if (!gl || !gl.getExtension('OES_standard_derivatives')) return; // desteklenmezse düz zemin kalır
     this.startTime = performance.now();
     this.init();
   }
@@ -138,10 +138,9 @@ class TopographyEngine {
     gl.uniform1f(this.u('u_scale'), o.scale);
     this.uTime = this.u('u_time'); this.uRes = this.u('u_resolution');
 
-    this.ready = true;
     addEventListener('resize', () => this.resize(), { passive: true });
     this.resize();
-    this.animate();
+    this.render();
   }
 
   resize() {
@@ -151,17 +150,11 @@ class TopographyEngine {
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  animate = (now = performance.now()) => {
+  render() {
     const gl = this.gl;
-    const elapsed = now - this.startTime;
-    gl.uniform1f(this.uTime, elapsed * 0.001 * this.options.speed);
+    gl.uniform1f(this.uTime, (performance.now() - this.startTime) * 0.001 * this.options.speed);
     gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    requestAnimationFrame(this.animate);
-  };
-}
-
-function setupTopography(canvasId) {
-  const engine = new TopographyEngine(canvasId);
-  document.documentElement.classList.toggle('topography-fallback', !engine.ready);
+    requestAnimationFrame(() => this.render());
+  }
 }
