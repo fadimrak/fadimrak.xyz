@@ -38,8 +38,7 @@ const main = document.querySelector('#main');
 const id = new URLSearchParams(location.search).get('tool');
 const tool = Object.values(groups).flat().find(item => item.id === id);
 
-const still = tool || matchMedia('(prefers-reduced-motion: reduce)').matches;
-new TopographyEngine('topo', still ? { speed: 0 } : {});
+setupTopography('topo', document.querySelector('.motion-control'));
 
 if (tool) {
   document.title = `${tool.name} · fadimrak`;
