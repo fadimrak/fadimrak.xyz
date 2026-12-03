@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/tools/vendor/ascify/sw.js', { scope: '/tools/vendor/ascify/' })})}

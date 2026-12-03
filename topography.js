@@ -138,7 +138,10 @@ class TopographyEngine {
     gl.uniform1f(this.u('u_scale'), o.scale);
     this.uTime = this.u('u_time'); this.uRes = this.u('u_resolution');
 
-    addEventListener('resize', () => this.resize(), { passive: true });
+    addEventListener('resize', () => {
+      this.resize();
+      if (!this.options.speed) this.render();
+    }, { passive: true });
     this.resize();
     this.render();
   }
@@ -155,6 +158,6 @@ class TopographyEngine {
     gl.uniform1f(this.uTime, (performance.now() - this.startTime) * 0.001 * this.options.speed);
     gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    requestAnimationFrame(() => this.render());
+    if (this.options.speed) requestAnimationFrame(() => this.render());
   }
 }

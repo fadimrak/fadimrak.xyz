@@ -1,0 +1,87 @@
+html[data-tool] { color-scheme: light; }
+
+html[data-tool="ascify"] {
+  --color-term-bg: #eff7ff;
+  --color-term-panel: #e3f0fc;
+  --color-term-raised: #f7fbff;
+  --color-term-line: #b6cde2;
+  --color-term-line-soft: #d3e2f1;
+  --color-term-accent: #1c5487;
+  --color-term-accent-dim: #2b6191;
+  --color-term-accent-faint: #d8eafa;
+  --color-term-text: #163958;
+  --color-term-muted: #385872;
+  --color-term-warn: #83550b;
+  --color-term-error: #912b43;
+  --radius-term: 8px;
+}
+html[data-tool="ascify"] body { color-scheme: light; }
+
+html[data-tool="minipaint"] body {
+  --background: #e8f4ff;
+  --text-color: #163958;
+  --text-color-muted: #365773;
+  --link-color: #20588b;
+  --section-background-color: #f0f8ff;
+  --area-background-color: #d3e7f8;
+  --block-background-color: #e7f2fd;
+  --header-background-color: #d3e7f8;
+  --button-background-color: #f7fbff;
+  --button-background-color-hover: #c4dff5;
+  --button-background-color-active: #c4dff5;
+  --button-text-color-active: #20588b;
+  --button-toggle-background-color: #a7c7e4;
+  --button-toggle-background-color-hover: #b9d6ec;
+  --input-background-color: #f7fbff;
+  --input-background-color-hover: #e8f4ff;
+  --input-text-color: #123452;
+  --input-border-color: #a8c0d8;
+  --input-border-color-active: #3577ad;
+  --input-group-border-color: #bed4e8;
+  --menu-background-color: #e7f2fd;
+  --menu-text-color: #123452;
+  --menu-icons-filter: none;
+  --menu-icons-filter-active: none;
+  --menu-dropdown-hover-background-color: #c4dff5;
+  --menu-dropdown-border-color: #a5bfd8;
+  --background-color-active: #c4dff5;
+  --background-color-hover: #d4e8f9;
+  --text-color-active: #123452;
+  --border-color: #a8c0d8;
+  --scrollbar-track-color: #deedfa;
+  --scrollbar-thumb-color: #91b5d5;
+  --mobile-menu-toggle-filter: none;
+}
+
+html[data-tool="svgomg"] .toolbar { background-color: #245c8d; }
+html[data-tool="svgomg"] .menu { background-color: #f4f9ff; color: #153953; }
+html[data-tool="svgomg"] .app-title { background-color: #245c8d; }
+html[data-tool="svgomg"] .floating-action-button { background-color: #256498; }
+
+html[data-tool="loopy"] body { background: #f7fbff; color: #163958; font-family: system-ui, sans-serif; }
+html[data-tool="loopy"] #sidebar, html[data-tool="loopy"] #toolbar { background: #e5f1fc; }
+html[data-tool="loopy"] #sidebar { border-left: 1px solid #c1d8eb; box-sizing: border-box; overflow: auto; }
+html[data-tool="loopy"] #sidebar[mode="play"] { background: #d4e9fa; color: #163958; }
+html[data-tool="loopy"] #sidebar a { color: #245c8d; }
+html[data-tool="loopy"] #sidebar hr { width: 100%; position: static; border-color: #b9cee4; }
+html[data-tool="loopy"] #toolbar { border-radius: 0 15px 15px 0; }
+html[data-tool="loopy"] .toolbar_button { border-color: transparent; border-radius: 9px; }
+html[data-tool="loopy"] .toolbar_button[selected="yes"] { background: #bdd9ef; border-color: #608bb1; }
+html[data-tool="loopy"] #playbar .component_button,
+html[data-tool="loopy"] #sidebar .mini_button { background: #245c8d; color: #fff; border-radius: 8px; }
+html[data-tool="loopy"] #playbar .component_button:hover,
+html[data-tool="loopy"] #sidebar .mini_button:hover { background: #18476f; }
+
+@media (max-width: 720px) {
+  html[data-tool="loopy"] #canvasses:not([fullscreen="yes"]) { width: 100%; height: 70%; }
+  html[data-tool="loopy"] #playbar:not([fullscreen="yes"]) { bottom: 30%; left: calc(50% - 125px); }
+  html[data-tool="loopy"] #sidebar { top: 70%; width: 100%; height: 30%; border-left: 0; border-top: 1px solid #c1d8eb; }
+  html[data-tool="loopy"] #sidebar > div { margin: 12px 15px; }
+  html[data-tool="loopy"] #toolbar { top: 15px; width: 38px; height: auto; padding: 3px; }
+  html[data-tool="loopy"] .toolbar_button { width: 32px; height: 32px; margin: 2px 0; }
+  html[data-tool="loopy"] #modal { box-sizing: border-box; width: min(94%, 700px); max-height: 94%; margin: 0; top: 3%; left: 3%; overflow: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
