@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080c13">
+  <title>Overdrive · fadimrak games</title>
+  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="preload" href="assets/formula.webp" as="image">
+  <link rel="preload" href="assets/barlow-condensed-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="wing" viewBox="0 0 64 36">
+      <path fill="currentColor" stroke="none" d="M0 3h47L29 33H16l4-7h-5l-4-7h13l2-3H9l-4-7h25l2-3H2zM52 3h11L45 33H34z"/>
+    </symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></symbol>
+    <symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6a2.5 2.5 0 0 1-4 2l-3.5-3.5h-5L6 19a2.5 2.5 0 0 1-4-2l1-6q1-6 5-6ZM6 10.5h4M8 8.5v4m7-1h.1m2.5-2.5h.1"/></symbol>
+    <symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V4c6-5 10 4 17-1v11c-7 5-11-4-17 1"/><path fill="currentColor" stroke="none" d="M4 4q2-1.6 5.5-1v5.5Q6 8 4 9.5zm5.5 4.5L15 10v5.5L9.5 14zM15 4q3 1 6-1v5.5q-3 2-6 1.5Z"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="racers" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 1 1 14 0m0-15a3.3 3.3 0 1 1 0 6.5m2 3a6 6 0 0 1 4 5.5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16m8-16v16"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path stroke-width="3" d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="go" viewBox="0 0 32 24"><path fill="currentColor" stroke="none" d="M0 1h8l8 11-8 11H0l8-11zm13 0h8l8 11-8 11h-8l8-11z"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h6L5 24l4-10H3z"/></symbol>
+  </svg>
+
+  <main id="menu">
+    <div id="art" aria-hidden="true">
+      <img class="current" src="assets/formula.webp" alt="">
+      <img src="assets/hydro.webp" alt="" fetchpriority="low">
+      <img src="assets/sky.webp" alt="" fetchpriority="low">
+    </div>
+    <header>
+      <div class="brand"><svg><use href="#wing"/></svg>Overdrive</div>
+      <div class="tools">
+        <button id="controls" aria-label="Controls"><svg><use href="#pad"/></svg><span>Controls</span></button>
+        <button class="audio" aria-label="Mute" title="Mute (M)"><svg><use href="#speaker"/></svg></button>
+        <button id="fullscreen" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
+      </div>
+    </header>
+
+    <section class="feature" aria-live="polite">
+      <div id="event">
+        <p class="eyebrow"><span class="checks"></span><span id="category">Open-wheel racing</span></p>
+        <h1><span id="first">Formula</span> <em id="second">Rush</em></h1>
+        <div class="info">
+          <span><svg><use href="#pin"/></svg><span id="venue">Azure Coast</span></span>
+          <span><svg><use href="#flag"/></svg>2 laps</span>
+          <span><svg><use href="#racers"/></svg>6 racers</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="start" class="primary"><span>Start race</span><svg><use href="#go"/></svg></button>
+        <span id="record" hidden>Personal best <strong></strong></span>
+      </div>
+    </section>
+
+    <nav id="events" aria-label="Select event">
+      <button class="tile" data-mode="0" aria-pressed="true" style="--image: url(assets/formula.webp)">
+        <span class="event-label"><b>01</b> Land</span><span class="name">Formula Rush</span>
+      </button>
+      <button class="tile" data-mode="1" aria-pressed="false" style="--image: url(assets/hydro.webp)">
+        <span class="event-label"><b>02</b> Water</span><span class="name">Hydro Blitz</span>
+      </button>
+      <button class="tile" data-mode="2" aria-pressed="false" style="--image: url(assets/sky.webp)">
+        <span class="event-label"><b>03</b> Air</span><span class="name">Sky Surge</span>
+      </button>
+    </nav>
+    <footer>
+      <a href="/"><svg><use href="#arrow"/></svg>fadimrak.xyz</a>
+      <button id="relay" hidden><svg><use href="#wing"/></svg>Triple Shift</button>
+      <div class="shortcuts">
+        <kbd><svg><use href="#arrow"/></svg></kbd><kbd><svg class="right"><use href="#arrow"/></svg></kbd> Switch event
+        <kbd>Enter</kbd> Start race
+      </div>
+    </footer>
+  </main>
+
+  <section id="race" aria-label="Race" hidden>
+    <canvas id="world"></canvas>
+    <div id="speed-lines"></div>
+    <div class="hud">
+      <div class="top">
+        <div class="rank"><small>Position</small><span id="rank">6</span><em> / 6</em></div>
+        <div class="time"><small><span id="progress">Lap</span> <b id="lap">1 / 2</b></small><span id="timer">0:00.00</span></div>
+        <button id="pause" aria-label="Pause race" title="Pause (Esc)"><svg><use href="#pause-icon"/></svg></button>
+      </div>
+      <canvas id="map" width="430" height="314" aria-label="Course map"></canvas>
+      <div id="signal" role="status"></div>
+      <div id="advice"></div>
+      <div id="message" role="status"></div>
+      <div class="dash">
+        <div><span id="speed">0</span> <em>km/h</em></div>
+        <div id="meter"><div></div></div>
+        <small><svg><use href="#bolt"/></svg> Boost <kbd>Space</kbd></small>
+      </div>
+      <div id="touch">
+        <div>
+          <button data-key="ArrowLeft" aria-label="Steer left"><svg><use href="#chevron"/></svg></button>
+          <button data-key="ArrowRight" aria-label="Steer right"><svg class="right"><use href="#chevron"/></svg></button>
+        </div>
+        <div>
+          <button data-key="Space" aria-label="Boost"><svg><use href="#bolt"/></svg></button>
+          <button data-key="ArrowDown">Brake</button>
+          <button data-key="ArrowUp">Gas</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="panel" aria-labelledby="heading">
+    <div class="panel-top">
+      <span class="eyebrow"><span class="checks"></span><span id="panel-event"></span></span>
+      <button id="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+    </div>
+    <h2 id="heading"></h2>
+    <div id="help">
+      <p id="tip"></p>
+      <div class="key-guide">
+        <p>Steer <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd></span></p>
+        <p><span id="vertical"></span><span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd></span></p>
+        <p>Boost <span><kbd>Space</kbd> or <kbd>Shift</kbd></span></p>
+        <p>Pause <span><kbd>Esc</kbd> or <kbd>P</kbd></span></p>
+      </div>
+      <p class="mobile-guide"></p>
+    </div>
+    <div id="score" hidden>
+      <p>Race time <strong id="final-time"></strong></p>
+      <p>Personal best <strong id="best-time"></strong></p>
+      <p id="achievement"></p>
+      <button id="bonus">Triple Shift unlocked <svg><use href="#go"/></svg></button>
+    </div>
+    <div id="intro" hidden>
+      <p>One lap in each vehicle, back to back. Keep your position and boost as you switch from car to boat to jet.</p>
+      <p>Hold the gas on land and water. In the air, release it and use Up and Down to fly through the rings.</p>
+      <p id="relay-best"></p>
+    </div>
+    <p id="problem" hidden></p>
+    <div class="panel-actions">
+      <button class="primary" id="confirm"></button>
+      <button id="restart">Restart</button>
+      <button id="leave">Events</button>
+      <button class="audio" aria-label="Mute" title="Mute (M)"><svg><use href="#speaker"/></svg></button>
+    </div>
+  </dialog>
+  <noscript>Enable JavaScript to play Overdrive.</noscript>
+</body>
+</html>
