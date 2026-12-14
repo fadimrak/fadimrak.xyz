@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 
+import { Shell, finish, chassis, thrust } from './bodywork.js';
+
 const tau = Math.PI * 2;
 const black = 0x12141f,
   dark = 0x272d3b,
@@ -39,6 +41,10 @@ export class Model {
   }
   // Loft across a set of rings. Each row is [z, half-width, middle height, half-height].
   hull(rows, color, x = 0, sides = 12) {
+    if (this.paint) {
+      (color === glass ? this.canopy : this.paint).loft(rows, color, x, this.detail);
+      return;
+    }
     const rings = rows.map(([z, w, y, h]) =>
       Array.from({ length: sides }, (_, i) => {
         const t = (i * tau) / sides;
@@ -202,22 +208,28 @@ function formula(m, c) {
     m.box(side * 0.8, 0.79, -0.67, 0.22, 0.105, 0.13, c);
     m.box(side * 0.8, 0.79, -0.599, 0.19, 0.074, 0.015, steel);
     for (const z of [-1.76, 1.67]) {
-      const rad = z < 0 ? 0.394 : 0.444,
-        inner = z < 0 ? 0.76 : 0.68;
-      const wheel = (a, b, r1, r2, color) => m.tube([a * side, rad, z], [b * side, rad, z], r1, r2, color, 26);
-      wheel(inner, inner + 0.052, rad - 0.05, rad, black);
-      wheel(inner + 0.052, 1.185, rad, rad, 0x151620);
-      wheel(1.185, 1.23, rad, rad - 0.055, black);
-      wheel(1.23, 1.235, rad * 0.81, rad * 0.81, gold);
-      wheel(1.235, 1.24, rad * 0.75, rad * 0.75, carbon);
-      wheel(1.24, 1.25, rad * 0.58, rad * 0.58, dark);
-      wheel(1.25, 1.26, 0.084, 0.084, steel);
       for (const offset of [-0.3, 0.3]) {
         m.tube([side * 0.16, 0.28, z + offset], [side * 0.87, 0.35, z], 0.05, 0.041, carbon);
         m.tube([side * 0.22, 0.57, z + offset], [side * 0.83, 0.52, z], 0.032, 0.04, black);
       }
     }
-    m.box(0.82 * side, 0.955, 2.12, 0.06, 0.56, 0.67, c);
+    // Cascaded front wing, raised endplates and rear diffuser.
+    for (let i = 0; i < 3; i++) {
+      m.box(0.756 * side, 0.22 + i * 0.056, -2.61 + i * 0.136, 0.846, 0.037, 0.122, i === 0 ? white : carbon);
+      m.tube([0.49 * side, 0.52 - i * 0.08, 0.69], [0.43 * side, 0.39 - i * 0.08, 1.56], 0.052, 0.016, carbon);
+    }
+    for (let j = 0; j < 4; j++) {
+      const rail = side * (0.21 + j * 0.14);
+      m.quad([rail, 0.055, 1.87], [rail, 0.054, 2.38], [rail, 0.263, 2.38], [rail, 0.16, 1.87], black);
+    }
+    m.box(0.831 * side, 0.205, 2.14, 0.42, 0.056, 0.23, carbon);
+    m.box(0.82 * side, 0.957, 2.12, 0.06, 0.56, 0.67, c);
+    m.box(0.82 * side, 1.23, 2.2, 0.087, 0.044, 0.53, black);
+    m.box(0.82 * side, 0.98, 2.457, 0.064, 0.125, 0.024, white);
+    m.tube([0.83 * side, 0.52, 1.67], [0.29 * side, 0.64, 1.16], 0.037, 0.053, steel);
+    m.tube([0.32 * side, 0.66, 1.11], [0.23 * side, 0.6, 1.87], 0.048, 0.043, c);
+    for (let j = 0; j < 6; j++)
+      m.box((0.595 - j * 0.032) * side, 0.694 - j * 0.04, 0.32 + j * 0.103, 0.145, 0.019, 0.062, black);
     m.box(0.25 * side, 0.67, 2.03, 0.055, 0.83, 0.16, black);
     m.box(0.46 * side, 0.205, 2.21, 0.04, 0.18, 0.37, black);
   }
@@ -227,6 +239,11 @@ function formula(m, c) {
   m.box(0, 0.18, 2.08, 1.32, 0.078, 0.52, black);
   m.tube([0, 0.55, 1.7], [0, 0.55, 2.29], 0.17, 0.126, steel, 16);
   m.tube([0, 0.55, 2.289], [0, 0.55, 2.3], 0.098, 0.098, carbon, 16);
+  m.box(0, 0.745, 2.13, 1.48, 0.04, 0.32, carbon);
+  m.box(0, 0.874, 2.34, 1.64, 0.065, 0.114, white);
+  m.box(0, 0.94, 2.25, 1.62, 0.054, 0.21, c);
+  m.tube([0, 0.55, 2.295], [0, 0.55, 2.38], 0.117, 0.12, 0x53545c, 24);
+  m.tube([0, 0.55, 2.38], [0, 0.55, 2.392], 0.1, 0.1, carbon, 24);
   m.box(0, 0.319, 2.29, 0.19, 0.19, 0.08, 0xff2010);
 }
 
@@ -305,9 +322,47 @@ function boat(m, c) {
     m.tube([x, 0.19, 2.22], [x, 0.19, 2.73], 0.259, 0.19, dark, 14);
     m.tube([x, 0.19, 2.72], [x, 0.19, 2.75], 0.151, 0.151, carbon, 14);
     m.tube([x, 0.31, 1.85], [x, 0.84, 2.4], 0.13, 0.055, c);
+    // Trim tabs, stern grilles and paired pump housings.
+    m.box(0.51 * side, 0.247, 2.27, 0.91, 0.36, 0.15, dark);
+    m.box(0.483 * side, 0.19, 2.355, 0.59, 0.19, 0.035, carbon);
+    for (let j = 0; j < 6; j++) m.box(side * (0.231 + 0.1 * j), 0.19, 2.379, 0.021, 0.192, 0.023, steel);
+    m.box(0.5 * side, 0.383, 2.361, 0.53, 0.041, 0.032, 0xff4610);
+    m.box(0.548 * side, 0.063, 2.39, 0.76, 0.048, 0.29, steel);
+    m.tube([x, 0.19, 2.69], [x, 0.19, 2.79], 0.212, 0.191, steel, 22);
+    m.tube([x, 0.19, 2.79], [x, 0.19, 2.82], 0.151, 0.155, carbon, 22);
+    m.tube([x, 0.19, 2.818], [x, 0.19, 2.867], 0.074, 0.042, steel, 14);
+    m.tube([x, 0.39, 2.56], [x, 0.76, 2.32], 0.034, 0.036, steel);
+    m.hull(
+      [
+        [-1.85, 0.039, 0.41, 0.026],
+        [-0.65, 0.099, 0.621, 0.041],
+        [0.2, 0.125, 0.668, 0.05],
+        [1.73, 0.088, 0.639, 0.044],
+        [2.28, 0.071, 0.395, 0.039],
+      ],
+      white,
+      side * 0.742,
+    );
     m.box(side * 0.7, 0.66, 2.41, 0.03, 0.42, 0.16, dark);
   }
-  m.box(0, 0.85, 2.39, 1.78, 0.08, 0.23, c);
+  m.box(0, 0.86, 2.39, 1.96, 0.098, 0.291, c);
+  m.box(0, 0.82, 2.528, 1.96, 0.052, 0.04, 0xff6804);
+  m.box(0, 0.68, 2.289, 0.18, 0.27, 0.11, carbon);
+  for (const s of [-1, 1]) {
+    m.box(0.94 * s, 0.88, 2.4, 0.039, 0.22, 0.33, white);
+    m.hull(
+      [
+        [0.32, 0.14, 0.53, 0.12],
+        [0.82, 0.168, 0.67, 0.193],
+        [1.34, 0.16, 0.66, 0.243],
+        [1.84, 0.132, 0.59, 0.18],
+      ],
+      c,
+      0.57 * s,
+    );
+    m.tube([0.57 * s, 0.655, 1.79], [0.57 * s, 0.655, 1.89], 0.116, 0.114, dark);
+    m.tube([0.57 * s, 0.655, 1.89], [0.57 * s, 0.655, 1.899], 0.089, 0.091, black);
+  }
 }
 
 function jet(m, c) {
@@ -352,17 +407,35 @@ function jet(m, c) {
     -0.58,
   );
   for (const s of [-1, 1]) {
-    const wing = (x, y, z, offset, width) => [
-      [x * s, y, z],
-      [(x + width) * s, y + 0.04, z + width * offset],
-    ];
-    const panel = (x, width, color) => {
-      const [a, b] = wing(x, 0.15, -1.62 + 0.72 * x, 0.72, width);
-      const [d, e] = wing(x, 0.125, 1.47 + 0.235 * x, 0.235, width);
-      m.quad(a, b, e, d, color);
-      m.quad(d, e, [e[0], 0.07, e[2]], [d[0], 0.032, d[2]], dark);
+    // Swept airfoil with a rounded leading edge and a tapered trailing edge.
+    const panel = (start, width, color) => {
+      const section = (x, f, down) => {
+        const chord = 3.09 - 0.485 * x;
+        const y = 0.141 + (x - 2) * 0.018 + Math.sin(Math.PI * f) * chord * (down ? -0.066 : 0.085);
+        return [s * x, y, -1.62 + x * 0.72 + f * chord];
+      };
+      for (let j = 0; j < 9; j++)
+        for (const down of [true, false]) {
+          const v = (x, f) => section(x, f / 9, down);
+          m.quad(v(start, j), v(start + width, j), v(start + width, j + 1), v(start, j + 1), down ? dark : color);
+        }
     };
-    panel(0.44, 2.78, c);
+    panel(0.44, 1.17, c);
+    panel(1.61, 0.14, black);
+    panel(1.75, 1.47, c);
+    m.tube([s * 0.58, 0.284, -1.05], [s * 4.44, 0.169, 1.58], 0.061, 0.026, black, 10);
+    m.tube([s * 0.42, 0.31, 1.8], [s * 1.78, 0.23, 3.015], 0.056, 0.017, white, 8);
+    m.tube([s * 0.82, 0.291, 1.24], [s * 0.45, 0.268, 2.67], 0.075, 0.046, c, 12);
+    m.hull(
+      [
+        [-1.64, 0.023, 0.24, 0.028],
+        [-0.15, 0.077, 0.32, 0.052],
+        [0.89, 0.062, 0.395, 0.05],
+        [2.81, 0.03, 0.269, 0.03],
+      ],
+      white,
+      0.434 * s,
+    );
     panel(3.22, 0.32, white);
     panel(3.54, 0.18, black);
     panel(3.72, 0.66, c);
@@ -380,43 +453,78 @@ function jet(m, c) {
   }
   m.quad([-0.08, 0.28, 2.86], [0.08, 0.28, 2.86], [0.062, 1.55, 3.15], [-0.062, 1.55, 3.15], c);
   m.quad([-0.063, 1.54, 3.14], [0.063, 1.54, 3.14], [0.055, 1.85, 3.21], [-0.055, 1.85, 3.21], black);
+  for (let i = 0; i < 20; i++) {
+    const radial = (angle, r, z) => [Math.cos(angle) * r, 0.04 + Math.sin(angle) * r, z];
+    const a = (tau * i) / 20;
+    m.quad(
+      radial(a, 0.489, 2.58),
+      radial(a + 0.285, 0.489, 2.58),
+      radial(a + 0.285, 0.365, 3.21),
+      radial(a, 0.365, 3.21),
+      i % 2 ? steel : dark,
+    );
+  }
   m.tube([0, 0.04, 2.51], [0, 0.04, 3.23], 0.47, 0.344, dark, 18);
   m.tube([0, 0.04, 3.21], [0, 0.04, 3.26], 0.293, 0.275, 0xff6a00, 18);
   m.tube([0, 0.04, 3.26], [0, 0.04, 3.31], 0.214, 0.196, 0xfffc9e, 18);
 }
 
-export function vehicle(mode, index) {
+function decal(text, w, h, color = '#fff') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 168;
+  const g = c.getContext('2d');
+  g.font = 'italic 1000 159px Arial';
+  g.textAlign = 'center';
+  g.fillStyle = color;
+  g.fillText(text, 117, 145, 226);
+  const texture = new T.CanvasTexture(c);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return new T.Mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+}
+
+export function vehicle(mode, index, map) {
   const m = new Model();
+  m.detail = index === 0;
+  m.paint = new Shell();
+  m.canopy = new Shell();
   const colors = [[0xff2014, 0x00adff, 0xffaf03][mode], 0x64ef13, 0x7643ff, 0xf6faff, 0xf72d90, 0x09d9d4];
   [formula, boat, jet][mode](m, colors[index]);
-  const mesh = m.mesh(
-    new T.MeshPhongMaterial({
-      vertexColors: true,
-      side: T.DoubleSide,
-      specular: 0x494353,
-      shininess: 32,
-    }),
-  );
-  if (index === 0 && mode === 0) {
-    const wing = paintLabel('OVERDRIVE', '#0a0c11', '#ffffff', 1.45, 0.226);
-    wing.position.set(0, 1.077, 2.3);
-    mesh.add(wing);
+  const body = m.mesh(finish(map, 'trim'));
+  m.paint.mount(body, map, 'paint');
+  m.canopy.mount(body, map, 'glass');
+  if (mode === 0) {
+    chassis(body, m.detail);
+    const wing = paintLabel('OVERDRIVE', '#080d1a', '#ffffff', 1.45, 0.226);
+    wing.position.set(0, 1.077, 2.302);
+    body.add(wing);
+    const mark = decal('27', 0.37, 0.35);
+    mark.position.set(0, 0.519, -1.83);
+    mark.rotation.x = -Math.PI / 2 - 0.2;
+    body.add(mark);
+  } else {
+    thrust(body, mode === 1);
+    if (mode === 1) {
+      const label = paintLabel('OVERDRIVE', '#04172a', '#ffffff', 1.38, 0.14);
+      label.position.set(0, 0.88, 2.542);
+      body.add(label);
+      for (const s of [-1, 1]) {
+        const mark = decal('27', 0.39, 0.53);
+        mark.position.set(s * 1.061, 0.573, 1.28);
+        mark.rotation.x = -Math.PI / 2 + 0.088;
+        body.add(mark);
+      }
+    } else {
+      body.scale.setScalar(0.91);
+      const mark = decal('27', 1.04, 1.08, '#141921');
+      mark.position.set(2.41, 0.331, 1.14);
+      mark.rotation.x = -Math.PI / 2 + 0.022;
+      body.add(mark);
+    }
   }
-  if (mode === 2) {
-    mesh.scale.setScalar(0.91);
-    const flame = new T.Mesh(
-      new T.ConeGeometry(0.26, 2, 12),
-      new T.MeshBasicMaterial({
-        color: 0x81edff,
-        transparent: true,
-        opacity: 0.86,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    flame.rotation.x = Math.PI / 2;
-    flame.position.set(0, 0.04, 4.27);
-    mesh.add(flame);
-  }
-  return mesh;
+  return body;
 }

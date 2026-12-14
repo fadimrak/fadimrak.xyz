@@ -2,6 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import { atmosphere, terrain } from './scenery.js';
 import { vehicle } from './models.js';
 import { buildCourse } from './courses.js';
+import { reflections } from './bodywork.js';
+import { particles } from './effects.js';
 import { clamp } from './race.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -151,8 +153,10 @@ export class RaceView {
     terrain(scene, track);
     buildCourse(scene, track);
     this.drawMap = minimap(this.map, track);
+    const map = reflections(track.variant === 1, track.variant === 2);
+    this.particles = mode !== 2 ? particles(scene, mode) : null;
     this.vehicles = Array.from({ length: 6 }, (_, i) => {
-      const body = vehicle(mode, i);
+      const body = vehicle(mode, i, map);
       const shadow = mode !== 2 ? blob() : null;
       scene.add(body);
       if (shadow) scene.add(shadow);
@@ -170,25 +174,48 @@ export class RaceView {
       sea = mode === 1;
     const t = race.time;
     const f = at(p.s);
-    const bank = (r, curve) => clamp(r.vx / def.steer + curve * r.speed * 0.78, -1, 1);
-    const roll = bank(p, f.curve);
     const wide = camera.aspect > 1.16;
     const distance =
-      (air ? 13.5 : sea ? 9.5 : 7.45) + (wide ? 0 : 1.55) + (air ? Math.max(0, 8.6 / camera.aspect - 15) : 0);
-    const height = air ? 3.65 : sea ? 3.75 : 3.16;
-    const focusY = air ? p.y : sea ? p.y * 0.59 : 0;
-    const chase = at(p.s - distance, p.x * 0.95 - p.vx * 0.021, height + focusY);
-    const gaze = at(
-      p.s + (air ? 24 : sea ? 13 : 9),
-      p.x * 0.94 + p.vx * 0.04,
-      focusY + (air ? 0.76 : 0.84) + p.vy * 0.04,
-    );
-    camera.position.set(chase.x, chase.y, chase.z);
-    camera.lookAt(gaze.x, gaze.y, gaze.z);
-    camera.rotateZ(-roll * (air ? 0.175 : 0.031));
+      (air ? 13.5 : sea ? 9.35 : 7.25) + (wide ? 0 : 1.55) + (air ? Math.max(0, 8.6 / camera.aspect - 15) : 0);
+    const height = air ? 4.05 : sea ? 3.96 : 3.29;
+    const look = air ? 27 : sea ? 13 : 10;
+    const focusY = air ? p.y : sea ? p.y * 0.65 : 0;
+    const turn = clamp(p.heading, -0.68, 0.68);
+    const heading = f.yaw - turn;
+    const loc = at(p.s, p.x, p.y);
+    if (this.onboard) {
+      const offset = air ? -1.38 : sea ? -0.4 : -0.78;
+      camera.position.set(
+        loc.x + Math.sin(heading) * offset,
+        loc.y + (air ? 1.29 : sea ? 1.36 : 1.12) + -offset * f.pitch,
+        loc.z + Math.cos(heading) * offset,
+      );
+      camera.rotation.set(
+        (air ? p.pitch : f.pitch) - 0.069 + (sea ? p.pitch * 0.34 : 0),
+        heading,
+        p.roll * (air ? 0.68 : 0.54),
+        'YXZ',
+      );
+    } else {
+      const chase = at(
+        p.s - distance,
+        clamp(p.x * 0.94 - turn * distance * 0.52, -def.width, def.width),
+        height + focusY,
+      );
+      const gaze = at(
+        p.s + look,
+        p.x * 0.8 + turn * look * 0.58,
+        focusY + (air ? 0.76 : 0.42) + (air ? p.vy * 0.08 : 0),
+      );
+      camera.position.set(chase.x, chase.y, chase.z);
+      camera.lookAt(gaze.x, gaze.y, gaze.z);
+      camera.rotateZ(p.roll * (air ? 0.3 : sea ? 0.22 : 0.42));
+    }
     if (race.bump > 0.38 && !reduced.matches) camera.position.y += Math.sin(t * 117) * 0.065;
     const fov =
-      (air ? 64 : 59) + (wide ? 0 : 7) + (reduced.matches ? 0 : clamp(speed, 0, 1) * 4 + (p.turbo ? 8 : 0));
+      (this.onboard ? 75 : air ? 64 : 59) +
+      (wide ? 0 : 7) +
+      (reduced.matches ? 0 : clamp(speed, 0, 1) * 4 + (p.turbo ? 8 : 0));
     camera.fov += (fov - camera.fov) * (dt ? Math.min(1, dt * 7) : 1);
     camera.updateProjectionMatrix();
     this.sky(camera, t);
@@ -196,16 +223,12 @@ export class RaceView {
     this.vehicles.forEach(({ body, shadow, ribbons }, i) => {
       const r = i === 0 ? p : race.rivals[i - 1];
       const loc = at(r.s, r.x, r.y);
-      const lean = bank(r, loc.curve);
-      const bob = sea ? 0.06 * Math.sin(t * 9 + i) + 0.06 : 0;
-      const pitch =
-        loc.pitch +
-        (air ? r.vy * 0.006 : sea ? 0.048 + 0.035 * Math.sin(t * 8 + i) - Math.sin(r.jump * 4.9) * 0.18 : 0);
-      const tilt = -lean * (air ? 0.67 : sea ? 0.17 : 0.025);
-      const turn = clamp(r.vx / Math.max(28, r.speed), -0.24, 0.24);
-      body.position.set(loc.x, loc.y + bob, loc.z);
+      const pitch = air && !i ? r.pitch : loc.pitch + r.pitch;
+      const tilt = r.roll;
+      const turn = r.heading;
+      body.position.set(loc.x, loc.y, loc.z);
       body.rotation.set(pitch, loc.yaw - turn, tilt, 'YXZ');
-      if (air) body.children[0].visible = r.turbo;
+      body.userData.animate(r, t);
       if (shadow) {
         shadow.position.set(loc.x, loc.y - r.y + 0.046, loc.z);
         shadow.rotation.set(loc.pitch - Math.PI / 2, loc.yaw - turn, 0, 'YXZ');
@@ -213,6 +236,7 @@ export class RaceView {
       }
       ribbons.forEach((ribbon, j) => updateTrail(ribbon, track, r, j ? 1 : -1, tilt, t));
     });
+    if (!reduced.matches) this.particles?.(race, this.vehicles[0].body, dt);
     this.renderer.render(this.scene, camera);
     this.drawMap(race);
   }
@@ -221,13 +245,14 @@ export class RaceView {
     if (!this.scene) return;
     const disposed = new Set();
     this.scene.traverse((obj) => {
-      for (const resource of [obj.geometry, obj.material?.map, obj.material]) {
+      if (obj.isInstancedMesh) obj.dispose();
+      for (const resource of [obj.geometry, obj.material?.map, obj.material?.envMap, obj.material]) {
         if (resource && !disposed.has(resource)) {
           resource.dispose();
           disposed.add(resource);
         }
       }
     });
-    this.scene = this.track = this.vehicles = null;
+    this.scene = this.track = this.vehicles = this.sky = this.drawMap = this.particles = null;
   }
 }

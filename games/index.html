@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080c13">
+  <meta name="description" content="Race a formula car, powerboat, or jet across nine circuits in Overdrive, a 3D racing game you can play in your browser.">
   <title>Overdrive · fadimrak games</title>
   <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
   <link rel="preload" href="assets/formula.webp" as="image">
@@ -21,12 +22,11 @@
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></symbol>
     <symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6a2.5 2.5 0 0 1-4 2l-3.5-3.5h-5L6 19a2.5 2.5 0 0 1-4-2l1-6q1-6 5-6ZM6 10.5h4M8 8.5v4m7-1h.1m2.5-2.5h.1"/></symbol>
-    <symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V4c6-5 10 4 17-1v11c-7 5-11-4-17 1"/><path fill="currentColor" stroke="none" d="M4 4q2-1.6 5.5-1v5.5Q6 8 4 9.5zm5.5 4.5L15 10v5.5L9.5 14zM15 4q3 1 6-1v5.5q-3 2-6 1.5Z"/></symbol>
-    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
-    <symbol id="racers" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 1 1 14 0m0-15a3.3 3.3 0 1 1 0 6.5m2 3a6 6 0 0 1 4 5.5"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
     <symbol id="close-icon" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
     <symbol id="pause-icon" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16m8-16v16"/></symbol>
+    <symbol id="camera-icon" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11H2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="3.5"/></symbol>
+    <symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M3 11c6-3 12-3 18 0m-18 2c5 0 7 3 7 8m11-8c-5 0-7 3-7 8M12 12h.1"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path stroke-width="3" d="m15 5-7 7 7 7"/></symbol>
     <symbol id="go" viewBox="0 0 32 24"><path fill="currentColor" stroke="none" d="M0 1h8l8 11-8 11H0l8-11zm13 0h8l8 11-8 11h-8l8-11z"/></symbol>
     <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h6L5 24l4-10H3z"/></symbol>
@@ -51,10 +51,14 @@
       <div id="event">
         <p class="eyebrow"><span class="checks"></span><span id="category">Open-wheel racing</span></p>
         <h1><span id="first">Formula</span> <em id="second">Rush</em></h1>
-        <div class="info">
-          <span><svg><use href="#pin"/></svg><span id="venue">Azure Coast</span></span>
-          <span><svg><use href="#flag"/></svg>2 laps</span>
-          <span><svg><use href="#racers"/></svg>6 racers</span>
+        <div class="settings">
+          <div class="track-picker" role="group" aria-label="Track selection">
+            <button id="prev-track" aria-label="Previous track" title="Previous track (↑)"><svg><use href="#chevron"/></svg></button>
+            <svg id="route" viewBox="0 0 76 52" aria-hidden="true"><path/></svg>
+            <span><small id="track-no">Track 01 / 03</small><strong id="venue">Azure Coast</strong></span>
+            <button id="next-track" aria-label="Next track" title="Next track (↓)"><svg class="right"><use href="#chevron"/></svg></button>
+          </div>
+          <button id="assist" aria-pressed="true" title="Toggle steering assist"><svg><use href="#wheel"/></svg><span><small>Assist</small><strong id="handling">Light</strong></span></button>
         </div>
       </div>
       <div class="actions">
@@ -79,6 +83,7 @@
       <button id="relay" hidden><svg><use href="#wing"/></svg>Triple Shift</button>
       <div class="shortcuts">
         <kbd><svg><use href="#arrow"/></svg></kbd><kbd><svg class="right"><use href="#arrow"/></svg></kbd> Switch event
+        <span class="track-keys"><kbd><svg><use href="#arrow"/></svg></kbd><kbd><svg><use href="#arrow"/></svg></kbd> Switch track</span>
         <kbd>Enter</kbd> Start race
       </div>
     </footer>
@@ -91,14 +96,16 @@
       <div class="top">
         <div class="rank"><small>Position</small><span id="rank">6</span><em> / 6</em></div>
         <div class="time"><small><span id="progress">Lap</span> <b id="lap">1 / 2</b></small><span id="timer">0:00.00</span></div>
+        <button id="camera" aria-label="Onboard camera" title="Onboard camera (C)"><svg><use href="#camera-icon"/></svg></button>
         <button id="pause" aria-label="Pause race" title="Pause (Esc)"><svg><use href="#pause-icon"/></svg></button>
       </div>
       <canvas id="map" width="430" height="314" aria-label="Course map"></canvas>
+      <div id="corner" hidden><svg><use href="#chevron"/></svg><span id="turn-speed"></span></div>
       <div id="signal" role="status"></div>
       <div id="advice"></div>
       <div id="message" role="status"></div>
       <div class="dash">
-        <div><span id="speed">0</span> <em>km/h</em></div>
+        <div><span id="gear" hidden></span><span id="speed">0</span> <em>km/h</em></div>
         <div id="meter"><div></div></div>
         <small><svg><use href="#bolt"/></svg> Boost <kbd>Space</kbd></small>
       </div>
@@ -108,6 +115,7 @@
           <button data-key="ArrowRight" aria-label="Steer right"><svg class="right"><use href="#chevron"/></svg></button>
         </div>
         <div>
+          <button data-key="KeyX" id="air-brake" hidden>Brake</button>
           <button data-key="Space" aria-label="Boost"><svg><use href="#bolt"/></svg></button>
           <button data-key="ArrowDown">Brake</button>
           <button data-key="ArrowUp">Gas</button>
@@ -128,6 +136,8 @@
         <p>Steer <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd></span></p>
         <p><span id="vertical"></span><span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd></span></p>
         <p>Boost <span><kbd>Space</kbd> or <kbd>Shift</kbd></span></p>
+        <p id="brake-help">Air brake <kbd>X</kbd></p>
+        <p>Camera <kbd>C</kbd></p>
         <p>Pause <span><kbd>Esc</kbd> or <kbd>P</kbd></span></p>
       </div>
       <p class="mobile-guide"></p>
@@ -135,11 +145,13 @@
     <div id="score" hidden>
       <p>Race time <strong id="final-time"></strong></p>
       <p>Personal best <strong id="best-time"></strong></p>
+      <div id="splits" aria-label="Split times"></div>
       <p id="achievement"></p>
       <button id="bonus">Triple Shift unlocked <svg><use href="#go"/></svg></button>
     </div>
     <div id="intro" hidden>
       <p>One lap in each vehicle, back to back. Keep your position and boost as you switch from car to boat to jet.</p>
+      <p id="stages"></p>
       <p>Hold the gas on land and water. In the air, release it and use Up and Down to fly through the rings.</p>
       <p id="relay-best"></p>
     </div>

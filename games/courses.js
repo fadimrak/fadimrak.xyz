@@ -18,7 +18,7 @@ function asphalt(scene, track) {
   for (let i = 0; i < data.data.length; i += 4) {
     const x = ((i / 4) % 1024) / 1024;
     const marks = Math.sin(x * 5 * Math.PI) ** 20;
-    const value = 77 + rand() * 22 - Math.round(7 * marks);
+    const value = 72 + rand() * 24 - Math.round(11 * marks);
     data.data.set([value, value + 4, value + 15, 255], i);
   }
   g.putImageData(data, 0, 0);
@@ -34,6 +34,18 @@ function asphalt(scene, track) {
     g.fillStyle = '#f0eee765';
     g.fillRect(x, 0, 4, 126);
     g.fillRect(x, 512, 4, 126);
+  }
+  if (track.variant === 1) {
+    for (const [x, color] of [
+      [47, '#10edff'],
+      [977, '#ff2783'],
+    ]) {
+      const aura = g.createRadialGradient(x, 512, 1, x, 512, 430);
+      aura.addColorStop(0, color + 'c4');
+      aura.addColorStop(1, color + '00');
+      g.fillStyle = aura;
+      g.fillRect(0, 0, 1024, 1024);
+    }
   }
   const texture = new T.CanvasTexture(c);
   texture.wrapT = T.RepeatWrapping;
@@ -76,12 +88,13 @@ function circuit(scene, track) {
     for (const k of [-1, 1]) {
       const strip = (x, y, x2, y2, c) =>
         sides.quad(point(s, x * k, y), point(end, x * k, y), point(end, x2 * k, y2), point(s, x2 * k, y2), c);
-      strip(8, 0.022, 8.94, 0.075, s % 4 ? white : red);
-      strip(8.94, 0.075, 9.95, 0.075, 0x24ad8f);
-      strip(9.95, 0.075, 10, 0.89, Math.floor(s / 10) % 3 === 1 ? red : white);
+      const paint = track.variant === 1 ? 0x7d4fde : track.variant === 2 ? 0x252031 : red;
+      strip(8, 0.022, 8.94, 0.075, s % 4 ? white : paint);
+      strip(8.94, 0.075, 9.95, 0.075, [0x24ad8f, 0x3667ff, 0xfd9322][track.variant]);
+      strip(9.95, 0.075, 10, 0.89, Math.floor(s / 10) % 3 === 1 ? paint : white);
       strip(10, 0.89, 10.43, 0.89, white);
       strip(10.43, 0.89, 10.4, -0.14, 0x9ea0aa);
-      strip(10.4, -0.14, 14.4, -0.21, 0x80b74e);
+      strip(10.4, -0.14, 14.4, -0.21, [0x80b74e, 0x252640, 0xfab364][track.variant]);
       strip(14.4, -0.21, 14.4, -26, 0x97887e);
       strip(9.98, 0.49, 9.98, 0.59, 0x212531);
       if (s % 8 === 0 && track.at(s).curve * k < -0.0085) {
@@ -114,6 +127,7 @@ function circuit(scene, track) {
     );
   }
   scene.add(sides.mesh());
+  if (track.variant === 2) return;
   // A ribbed gallery opens onto the ocean on the second half of the lap.
   const ribs = new Model();
   for (const side of [-1, 1]) {
@@ -134,6 +148,7 @@ function buoys(scene, track) {
   for (let s = 0; s < track.length; s += 11) {
     for (const side of [-1, 1]) place(scene, buoy, track.at(s, 14.6 * side));
   }
+  if (track.variant !== 0) return;
   const sail = new Model();
   sail.hull(
     [
@@ -230,7 +245,7 @@ function rings(scene, track) {
     mesh.rotation.z = rotation;
     hoop.add(mesh);
   }
-  arc(8.42, 0.63, 0xff8900, Math.PI * 2);
+  arc(8.42, 0.63, [0xff8900, 0xff207e, 0x073a69][track.variant], Math.PI * 2);
   arc(7.84, 0.24, 0xfff83b, Math.PI * 2);
   for (let i = 0; i < 8; i++) arc(8.43, 0.67, 0xfffaf0, 0.186, (i * Math.PI) / 4);
   const finish = place(scene, hoop, track.at(0), 2.42);

@@ -34,6 +34,11 @@ export class Sound {
     this.rush = ctx.createGain();
     this.rush.connect(this.filter);
     wind.connect(this.rush);
+    this.spray = ctx.createGain();
+    this.spray.gain.value = 0;
+    this.scrub = ctx.createBiquadFilter();
+    this.scrub.type = 'bandpass';
+    wind.connect(this.scrub).connect(this.spray).connect(this.output);
     wind.start();
   }
 
@@ -78,15 +83,30 @@ export class Sound {
   engine(race) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.motor.gain.setTargetAtTime(race?.player ? 0.18 : 0, now, 0.04);
+    this.motor.gain.setTargetAtTime(race?.player ? 0.105 + race.player.throttle * 0.064 : 0, now, 0.04);
+    if (!race) this.spray.gain.setTargetAtTime(0, now, 0.04);
     if (!race) return;
     const { mode, def } = race.track;
-    const ratio = race.player.speed / def.max;
-    const rpm = mode === 0 ? ratio * 0.72 + ((ratio * 5) % 1) * 0.26 : ratio;
+    const p = race.player;
+    const ratio = p.speed / def.max;
+    const rpm = mode === 0 ? p.rpm * (p.shiftTime ? 0.78 : 1) : ratio + (p.jump ? 0.23 : 0);
+    const hiss =
+      mode === 0
+        ? Math.max(0, p.slip - 0.044) * 2.1
+        : mode === 1
+          ? p.jump
+            ? 0
+            : 0.15 * ratio + p.spray * 0.54
+          : p.braking
+            ? 0.14
+            : 0;
+    this.scrub.frequency.setTargetAtTime(mode === 0 ? 1020 + rpm * 470 : mode === 1 ? 1380 : 480, now, 0.05);
+    this.scrub.Q.value = mode === 0 ? 6 : 0.85;
+    this.spray.gain.setTargetAtTime(Math.min(0.48, hiss), now, 0.045);
     const base = [62, 36, 95][mode] * (1 + rpm * (mode === 0 ? 3.7 : 2.1));
     this.voices[0].frequency.setTargetAtTime(base, now, 0.054);
     this.voices[1].frequency.setTargetAtTime(base * (mode === 2 ? 2.02 : 1.513), now, 0.05);
-    this.filter.frequency.setTargetAtTime([430, 240, 290][mode] + rpm * 550, now, 0.045);
+    this.filter.frequency.setTargetAtTime([430, 240, 290][mode] + rpm * 450 + p.throttle * 130, now, 0.045);
     this.rush.gain.setTargetAtTime(ratio * [0.58, 2.1, 3.8][mode] + (race.player.turbo ? 2 : 0), now, 0.06);
   }
 }
