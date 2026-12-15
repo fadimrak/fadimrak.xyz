@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#321766">
+  <meta name="description" content="Türkçe Minecraft bilgi oyunu. Yedi soruda nadir cevaplar bul ve ana kayaya ulaş.">
+  <title>Maden Avı · Türkçe Minellion tarzı bilgi oyunu</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../games/puzzles/ui.css">
+  <link rel="stylesheet" href="../games/puzzles/quiz.css">
+  <script type="module">
+    import { startQuiz } from '../games/puzzles/quiz.js';
+    import questions from './questions.js';
+    startQuiz({ id: 'minellion', questions, seconds: 20, points: [6, 10, 15, 21, 30] });
+  </script>
+</head>
+<body class="mine">
+  <picture class="art">
+    <source media="(max-aspect-ratio: 1/1)" srcset="portrait.webp">
+    <img src="scene.webp" alt="">
+  </picture>
+  <header></header>
+  <main>
+    <section id="home">
+      <div class="edition" id="edition"></div>
+      <h1>Maden <span>Avı</span></h1>
+      <p class="lead">Minecraft bilgini sına, nadir cevaplarla daha derine kaz.</p>
+      <div class="rules">
+        <span data-icon="help">7 soru</span>
+        <span data-icon="watch">20 sn / soru</span>
+        <span data-icon="trophy">210 blok</span>
+      </div>
+      <div class="actions">
+        <button class="action" id="daily" data-icon="date">Günün kazısına başla</button>
+        <button class="action alt" id="practice" data-icon="endless">Sınırsız oyna</button>
+      </div>
+      <div class="links">
+        <button id="how">Nasıl oynanır?</button>
+        <button id="archive" data-icon="archive">Arşiv</button>
+      </div>
+    </section>
+    <section id="play" hidden></section>
+    <section id="summary" hidden></section>
+  </main>
+  <noscript>Oynamak için JavaScript’i etkinleştir.</noscript>
+</body>
+</html>

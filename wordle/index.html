@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#74cbff">
+  <meta name="description" content="Wordle tarzı Türkçe kelime oyunu. Beş harfli sözcüğü altı denemede bul. Her gün yeni bir kelime ya da sınırsız oyun.">
+  <title>Beş Harf · Türkçe Wordle tarzı kelime oyunu</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../games/puzzles/ui.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <picture class="art">
+    <source media="(max-aspect-ratio: 1/1)" srcset="portrait.webp">
+    <img src="scene.webp" alt="">
+  </picture>
+  <header></header>
+  <main>
+    <h1>Beş <span>Harf</span></h1>
+    <div id="modes" role="group" aria-label="Oyun modu">
+      <button id="daily">Günlük</button>
+      <button id="practice">Sınırsız</button>
+    </div>
+    <div id="board" role="group" aria-label="Tahminler"></div>
+    <div class="feedback" role="status" aria-live="polite"></div>
+    <div id="keyboard" role="group" aria-label="Türkçe klavye"></div>
+    <div id="finish" hidden>
+      <button class="action" id="results">Sonucu gör</button>
+      <button class="action alt" id="new"></button>
+    </div>
+  </main>
+  <noscript>Oynamak için JavaScript’i etkinleştir.</noscript>
+</body>
+</html>

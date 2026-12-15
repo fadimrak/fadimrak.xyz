@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#003971">
+  <meta name="description" content="Türkçe genel kültür oyunu. Yedi soruda sıra dışı cevaplar bul ve en derine dal.">
+  <title>Derin Dalış · Türkçe Krillion tarzı bilgi oyunu</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../games/puzzles/ui.css">
+  <link rel="stylesheet" href="../games/puzzles/quiz.css">
+  <script type="module">
+    import { startQuiz } from '../games/puzzles/quiz.js';
+    import questions from './questions.js';
+    startQuiz({ id: 'krillion', questions, seconds: 25, points: [10, 30, 60, 85, 100] });
+  </script>
+</head>
+<body class="ocean">
+  <picture class="art">
+    <source media="(max-aspect-ratio: 1/1)" srcset="portrait.webp">
+    <img src="scene.webp" alt="">
+  </picture>
+  <header></header>
+  <main>
+    <section id="home">
+      <div class="edition" id="edition"></div>
+      <h1>Derin <span>Dalış</span></h1>
+      <p class="lead">Az bilinen cevaplar ver, okyanusun derinliklerine dal.</p>
+      <div class="rules">
+        <span data-icon="help">7 soru</span>
+        <span data-icon="watch">25 sn / soru</span>
+        <span data-icon="trophy">700 puan</span>
+      </div>
+      <div class="actions">
+        <button class="action" id="daily" data-icon="date">Günün dalışına başla</button>
+        <button class="action alt" id="practice" data-icon="endless">Sınırsız oyna</button>
+      </div>
+      <div class="links">
+        <button id="how">Nasıl oynanır?</button>
+        <button id="archive" data-icon="archive">Arşiv</button>
+      </div>
+    </section>
+    <section id="play" hidden></section>
+    <section id="summary" hidden></section>
+  </main>
+  <noscript>Oynamak için JavaScript’i etkinleştir.</noscript>
+</body>
+</html>
