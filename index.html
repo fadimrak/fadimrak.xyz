@@ -11,7 +11,7 @@
   body { display: grid; place-items: center; background: #a3c9ee; overflow: hidden; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
   /* liquid glass: arkadaki topoğrafya bulanık görünür */
-  button, nav a, nav summary {
+  button, nav a {
     all: unset; cursor: pointer; line-height: 0; transition: transform .2s;
     padding: clamp(1.4rem, 5vw, 2.6rem) clamp(1.8rem, 7vw, 3.6rem);
     border-radius: clamp(28px, 6vw, 48px); corner-shape: squircle;
@@ -20,18 +20,10 @@
     border: 1px solid #ffffff70;
     box-shadow: inset 0 1px 1px #ffffffb0, inset 0 -1px 2px #2f5a8a22, 0 12px 40px #2f5a8a2e;
   }
-  nav { position: fixed; top: 1.2rem; right: 1.2rem; display: flex; gap: .6rem; }
-  nav a, nav summary { display: flex; align-items: center; gap: .5em; padding: .75rem 1.1rem; border-radius: 999px; color: #fff; font: 650 .95rem/1 ui-monospace, Consolas, monospace; text-shadow: 0 2px 8px #2f5a8a55; }
-  nav a:hover, nav summary:hover { transform: scale(1.04); }
-  nav a:focus-visible, nav summary:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-  summary::-webkit-details-marker { display: none; }
-  nav summary::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-  nav details[open] summary::after { transform: translateY(2px) rotate(225deg); }
-  nav details div { position: absolute; top: calc(100% + .6rem); left: 0; right: 0; background: #e7f4ffe8; padding: 6px; border-radius: 22px; box-shadow: 0 12px 40px #2f5a8a33; backdrop-filter: blur(10px); }
-  nav details a { justify-content: space-between; color: #264970; padding: .95rem .8rem; box-shadow: none; border: 0; background: none; text-shadow: none; border-radius: 17px; }
-  nav details a:hover, nav details a:focus-visible { background: white; transform: none; }
-  nav small { font-size: .79rem; color: #486786; }
-  nav svg { width: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+  nav { position: fixed; top: 1.2rem; right: 1.2rem; }
+  nav a { display: flex; align-items: center; gap: .5em; padding: .75rem 1.1rem; border-radius: 999px; color: #fff; font: 650 .95rem/1 ui-monospace, Consolas, monospace; text-shadow: 0 2px 8px #2f5a8a55; }
+  nav a:hover { transform: scale(1.04); }
+  nav a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
   button:hover { transform: scale(1.015); }
   button:active { transform: scale(.97); }
   button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
@@ -43,15 +35,6 @@
 <body>
 <canvas id="topo"></canvas>
 <nav aria-label="Projects">
-  <details>
-    <summary><svg aria-hidden="true" viewBox="0 0 24 20"><path d="M8 3h8c3 0 4 2 5 7l1 5a2.5 2.5 0 0 1-4 2l-3-3H9l-3 3a2.5 2.5 0 0 1-4-2l1-5c1-5 2-7 5-7Z"/><path d="M6 9h4M8 7v4m7-1h.1m2-2h.1"/></svg>games</summary>
-    <div>
-      <a href="/games/">Overdrive <small>Racing</small></a>
-      <a href="/wordle/" lang="tr">Beş Harf <small>Wordle</small></a>
-      <a href="/krillion/" lang="tr">Derin Dalış <small>Krillion</small></a>
-      <a href="/minellion/" lang="tr">Maden Avı <small>Minellion</small></a>
-    </div>
-  </details>
   <a href="/asciiart/">✿ ascii art</a>
 </nav>
 <!-- Gramatika Black yazısı yol olarak gömülü, ziyaretçide font gerekmez -->
@@ -61,15 +44,6 @@
 <script>
 const b = document.querySelector('button'), toast = document.getElementById('toast');
 new TopographyEngine('topo');
-const games = document.querySelector('nav details');
-document.addEventListener('click', e => { if (!games.contains(e.target)) games.open = false; });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && games.open) {
-    games.open = false;
-    games.querySelector('summary').focus();
-  }
-});
-
 let t;
 const done = () => {
   toast.classList.add('on');
